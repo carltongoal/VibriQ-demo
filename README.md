@@ -4,9 +4,9 @@ VibriQ is a full-stack prototype for vibration monitoring. A Flutter app records
 
 A structure's natural frequencies depend on its stiffness and mass, so a lasting shift can point to a change in its condition.
 
-| Dashboard, showing synthetic recordings | Mobile app |
+| Dashboard | Mobile app |
 |---|---|
-| <img src="docs/images/dashboard.jpg" alt="Dashboard detail page with a peak frequency trend" width="620"> | <img src="docs/images/mobile.png" alt="Mobile app during a recording, rendered by a Flutter test" width="200"> |
+| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard showing the peak frequency trend for a building" width="650"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app during a recording" width="120"> |
 
 ## Scope
 
@@ -98,17 +98,15 @@ The result should show a `peakFreqHz` of 3.5. Add `--amplitude 0` to send noise 
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-The backend tests compare estimates with known signals and follow uploads through the API and database. The model tests need `uv sync --extra ml` and are skipped without it.
+The backend tests compare estimates with known signals and follow uploads through the API and database. The model tests need `uv sync --extra ml` and are skipped without it. SQLite is the default database, and the API tests also pass on PostgreSQL 16.
 
 [CI](.github/workflows/ci.yml) runs these checks, builds both images, sends a recording through the running containers, and scans for secrets and known vulnerabilities.
 
 ## Limitations
 
-- **Validation:** the system has been tested with synthetic signals and simulated sensor events, not on a physical phone or against a reference accelerometer. The Cloud Run example has not been deployed.
-- **Interpretation:** a spectral peak is not a confirmed natural frequency. Machinery, footfall and the surface under the phone also produce peaks, and temperature and occupancy can shift a real one.
-- **Resolution:** frequencies are resolved to 0.125 Hz, and a drift in sampling rate of up to 2% is accepted.
-- **Access:** the dashboard has no user login, there is no rate limiting per client, and a key in a mobile app can be extracted. A public deployment would need user sign-in and rate limiting.
-- **Scale:** SQLite and in-process background work limit the backend to one instance.
+- VibriQ has been tested with simulated recordings, and the dashboard image shows example data. It has not yet been validated against a reference accelerometer.
+- A spectral peak is not always a structure's natural frequency, since machinery and footfall also produce peaks.
+- The backend runs as a single instance, and a public deployment would need user sign-in and rate limiting. The Cloud Run example has not been deployed.
 
 ## Authorship
 
