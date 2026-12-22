@@ -4,9 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../server.js';
 
-const KEY = 'dashboard-key-for-tests';
 const servers: Server[] = [];
 let received: IncomingMessage[];
+let bodies: string[];
 let dashboardUrl: string;
 let backend: Server;
 
@@ -18,12 +18,20 @@ async function listen(server: Server) {
 
 beforeEach(async () => {
   received = [];
+  bodies = [];
   backend = createServer((req, res) => {
     received.push(req);
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"bridges":[]}');
+    req.setEncoding('utf8').on('data', (chunk: string) => bodies.push(chunk));
+    res
+      .writeHead(200, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': 'vibriq_session=new; HttpOnly',
+        'X-Internal': 'hidden',
+      })
+      .end('{"sites":[]}');
   });
   const backendUrl = await listen(backend);
-  const app = createApp({ backendUrl, dashboardKey: KEY, distDir: 'dist' });
+  const app = createApp({ backendUrl, distDir: 'dist' });
   dashboardUrl = await listen(createServer(app));
 });
 
@@ -34,22 +42,53 @@ afterEach(() => {
   }
 });
 
-test('adds the key to forwarded requests without revealing it', async () => {
-  const response = await fetch(`${dashboardUrl}/api/dashboard`);
-  expect(await response.json()).toEqual({ bridges: [] });
-  expect(received[0]?.url).toBe('/dashboard');
-  expect(received[0]?.headers['x-api-key']).toBe(KEY);
-  expect(JSON.stringify([...response.headers])).not.toContain(KEY);
+test('forwards the session cookie and CSRF token, and nothing else from the browser', async () => {
+  const response = await fetch(`${dashboardUrl}/api/auth/session`, {
+    method: 'DELETE',
+    headers: { Cookie: 'vibriq_session=old', 'X-CSRF-Token': 'token', Authorization: 'Bearer x' },
+  });
+  expect(await response.json()).toEqual({ sites: [] });
+  expect(response.headers.getSetCookie()).toEqual(['vibriq_session=new; HttpOnly']);
+  expect(response.headers.get('x-internal')).toBeNull();
+  expect(received[0]?.method).toBe('DELETE');
+  expect(received[0]?.headers.cookie).toBe('vibriq_session=old');
+  expect(received[0]?.headers['x-csrf-token']).toBe('token');
+  expect(received[0]?.headers.authorization).toBeUndefined();
+});
+
+test('adds no credentials of its own', async () => {
+  await fetch(`${dashboardUrl}/api/dashboard`);
+  const sent = Object.keys(received[0]?.headers ?? {});
+  expect(sent.filter((name) => /auth|cookie|key|token/.test(name))).toEqual([]);
+});
+
+test('forwards the credentials entered at sign-in, up to a small limit', async () => {
+  const send = (body: string) =>
+    fetch(`${dashboardUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+  expect((await send('{"email":"a"}')).status).toBe(200);
+  expect(bodies).toEqual(['{"email":"a"}']);
+  expect((await send('x'.repeat(5000))).status).toBe(413);
+  expect(received).toHaveLength(1);
 });
 
 test('does not forward other paths or methods', async () => {
-  expect((await fetch(`${dashboardUrl}/api/upload`, { method: 'POST' })).status).toBe(404);
-  expect((await fetch(`${dashboardUrl}/api/results/abc`)).status).toBe(404);
-  expect((await fetch(`${dashboardUrl}/api/dashboard`, { method: 'POST' })).status).toBe(404);
+  const cases = [
+    ['POST', '/api/sites/a/recordings'],
+    ['POST', '/api/auth/token'],
+    ['GET', '/api/results/abc'],
+    ['POST', '/api/dashboard'],
+  ] as const;
+  for (const [method, path] of cases) {
+    expect((await fetch(`${dashboardUrl}${path}`, { method })).status).toBe(404);
+  }
   expect(received).toHaveLength(0);
 });
 
-test('sends security headers and does not follow redirects with the key', async () => {
+test('sends security headers and does not follow redirects with the cookie', async () => {
   const page = await fetch(`${dashboardUrl}/healthz`);
   expect(page.headers.get('content-security-policy')).toContain("default-src 'self'");
   expect(page.headers.get('x-content-type-options')).toBe('nosniff');
@@ -57,10 +96,11 @@ test('sends security headers and does not follow redirects with the key', async 
   backend.removeAllListeners('request');
   backend.on('request', (req, res) => {
     received.push(req);
+    req.setEncoding('utf8').on('data', (chunk: string) => bodies.push(chunk));
     res.writeHead(302, { Location: '/elsewhere' }).end();
   });
   expect((await fetch(`${dashboardUrl}/api/dashboard`)).status).toBe(502);
-  expect(received.map((req) => req.url)).toEqual(['/dashboard']);
+  expect(received.map((req) => req.url)).toEqual(['/api/dashboard']);
 });
 
 test('reports an unreachable backend as 502', async () => {

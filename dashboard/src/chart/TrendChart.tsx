@@ -3,20 +3,30 @@ import type { Ref } from 'react';
 import { StatusGlyph } from '../components/Status';
 import {
   deviationText,
+  formatChange,
   formatFull,
   formatHz,
   formatShort,
   formatSigned,
   formatTick,
 } from '../format';
-import type { TripData } from '../types';
-import { continuousRuns, countByBand, frequencyScale, niceMax, timeOf, timeTicks } from './scales';
+import type { Measurement } from '../types';
+import {
+  continuousRuns,
+  countByBand,
+  DAY,
+  frequencyScale,
+  meanSince,
+  niceMax,
+  timeOf,
+  timeTicks,
+} from './scales';
 import type { RangeDays, Timeline } from './useTimeline';
 
 const TOP = 14;
 const FREQUENCY_HEIGHT = 300;
-const STRIP_HEIGHT = 56;
-const STRIP_GAP = 32;
+const STRIP_HEIGHT = 48;
+const STRIP_GAP = 30;
 const AXIS_HEIGHT = 28;
 const OVERVIEW_HEIGHT = 34;
 const WIDE = 640;
@@ -150,7 +160,7 @@ function Strip({ label, top, points, threshold = null, timeline, ticks }: StripP
   );
 }
 
-function Tooltip({ trip, baseline, alert, left, right, top }: TooltipProps) {
+function Tooltip({ measurement, baseline, alert, left, right, top }: TooltipProps) {
   return (
     <div
       className="tooltip"
@@ -160,12 +170,12 @@ function Tooltip({ trip, baseline, alert, left, right, top }: TooltipProps) {
           : `translate(${left + 14}px, ${top}px)`,
       }}
     >
-      <time>{formatShort(trip.timestamp)}</time>
+      <time>{formatShort(measurement.timestamp)}</time>
       <strong>
-        {formatHz(trip.peakFreqHz)} <span className="unit">Hz</span>
+        {formatHz(measurement.peakFreqHz)} <span className="unit">Hz</span>
       </strong>
-      <span>{deviationText(trip, baseline)}</span>
-      <span>SNR {trip.snrDb.toFixed(1)} dB</span>
+      <span>{deviationText(measurement, baseline)}</span>
+      <span>SNR {measurement.snrDb.toFixed(1)} dB</span>
       {alert && (
         <span className="tooltip-alert">
           <StatusGlyph kind="warning" />
@@ -177,7 +187,7 @@ function Tooltip({ trip, baseline, alert, left, right, top }: TooltipProps) {
 }
 
 interface TooltipProps {
-  trip: TripData;
+  measurement: Measurement;
   baseline: number | null;
   alert: boolean;
   left: number;
@@ -186,10 +196,10 @@ interface TooltipProps {
 }
 
 interface TrendChartProps {
-  trips: TripData[];
+  measurements: Measurement[];
   baseline: number | null;
-  /** Timestamps of readings that triggered an alert. */
-  alertTimes: Set<string>;
+  /** Readings that triggered an alert. */
+  alertIds: Set<string>;
   /** Anomaly scores by recording. Empty while the backend has no model. */
   scores: Map<string, number>;
   scoreThreshold: number | null;
@@ -199,28 +209,30 @@ interface TrendChartProps {
 }
 
 export function TrendChart(props: TrendChartProps) {
-  const { trips, baseline, alertTimes, scores, scoreThreshold, timeline, width, ref } = props;
+  const { measurements, baseline, alertIds, scores, scoreThreshold, timeline, width, ref } = props;
   const { x, plotWidth, hovered, selected, band } = timeline;
-  const scale = frequencyScale(trips, baseline);
+  const scale = frequencyScale(measurements, baseline);
   const right = LEFT + plotWidth;
   const bottom = TOP + FREQUENCY_HEIGHT;
   const snrTop = bottom + STRIP_GAP;
-  const scoreTop = snrTop + STRIP_HEIGHT + STRIP_GAP;
-  const plotBottom = (scores.size > 0 ? scoreTop : snrTop) + STRIP_HEIGHT;
+  const densityTop = snrTop + STRIP_HEIGHT + STRIP_GAP;
+  const scoreTop = densityTop + STRIP_HEIGHT + STRIP_GAP;
+  const plotBottom = (scores.size > 0 ? scoreTop : densityTop) + STRIP_HEIGHT;
   const height = plotBottom + AXIS_HEIGHT;
   const y = (hz: number) => bottom - scale.position(hz) * FREQUENCY_HEIGHT;
 
   const { ticks, step } = timeTicks(timeline.domain, plotWidth);
-  const counts = [...countByBand(timeline.visible, scale.step)];
+  const counts = [...countByBand(timeline.visible, scale.step / 2)];
   const largestCount = Math.max(...counts.map(([, count]) => count), 1);
   const countsLeft = right + BASELINE_LABEL_WIDTH + 8;
   const countsWidth = COUNTS_WIDTH - 40;
-  const bandHeight = Math.min((y(0) - y(scale.step)) * 0.6, 20);
+  const bandHeight = Math.min((y(0) - y(scale.step / 2)) * 0.7, 16);
 
   const focus = band ? undefined : (hovered ?? selected);
-  const described = selected ?? trips.at(-1);
-  const isAlert = (trip: TripData) => alertTimes.has(trip.timestamp);
-  const above = (trip: TripData) => baseline !== null && trip.peakFreqHz > baseline;
+  const described = selected ?? measurements.at(-1);
+  const isAlert = (measurement: Measurement) => alertIds.has(measurement.id);
+  const above = (measurement: Measurement) =>
+    baseline !== null && measurement.peakFreqHz > baseline;
 
   return (
     <div
@@ -232,8 +244,8 @@ export function TrendChart(props: TrendChartProps) {
       role="slider"
       aria-label="Reading on the peak frequency chart"
       aria-valuemin={1}
-      aria-valuemax={trips.length}
-      aria-valuenow={described ? trips.indexOf(described) + 1 : 1}
+      aria-valuemax={measurements.length}
+      aria-valuenow={described ? measurements.indexOf(described) + 1 : 1}
       aria-valuetext={
         described &&
         `${formatFull(described.timestamp)}, ${formatHz(described.peakFreqHz)} Hz, ${deviationText(described, baseline)}`
@@ -266,6 +278,11 @@ export function TrendChart(props: TrendChartProps) {
               <text className="axis" x={LEFT - 10} y={y(hz) + 4} textAnchor="end">
                 {formatHz(hz)}
               </text>
+              {baseline !== null && Math.abs(y(hz) - y(baseline)) > 24 && (
+                <text className="axis axis-change" x={right + 8} y={y(hz) + 4}>
+                  {formatChange(hz, baseline)}
+                </text>
+              )}
             </g>
           ))}
           {ticks.map((time) => (
@@ -291,19 +308,34 @@ export function TrendChart(props: TrendChartProps) {
           )}
 
           <g clipPath="url(#plot-clip)">
-            {continuousRuns(trips).map((run) => (
+            {continuousRuns(measurements).map((run) => (
               <polyline
                 key={run[0]?.id}
                 className="trace"
-                points={run.map((trip) => `${x(timeOf(trip))},${y(trip.peakFreqHz)}`).join(' ')}
+                points={run
+                  .map((measurement) => `${x(timeOf(measurement))},${y(measurement.peakFreqHz)}`)
+                  .join(' ')}
               />
             ))}
-            {trips.map((trip) => (
+            {continuousRuns(measurements).map((run) => (
+              <polyline
+                key={run[0]?.id}
+                className="mean"
+                points={run
+                  .map((measurement) => {
+                    const time = timeOf(measurement);
+                    const mean = meanSince(measurements, time - 7 * DAY, time);
+                    return `${x(time)},${y(mean ?? measurement.peakFreqHz)}`;
+                  })
+                  .join(' ')}
+              />
+            ))}
+            {measurements.map((measurement) => (
               <Marker
-                key={trip.id}
-                x={x(timeOf(trip))}
-                y={y(trip.peakFreqHz)}
-                alert={isAlert(trip)}
+                key={measurement.id}
+                x={x(timeOf(measurement))}
+                y={y(measurement.peakFreqHz)}
+                alert={isAlert(measurement)}
               />
             ))}
           </g>
@@ -335,7 +367,18 @@ export function TrendChart(props: TrendChartProps) {
           <Strip
             label="Signal-to-noise ratio, dB"
             top={snrTop}
-            points={trips.map((t) => ({ id: t.id, time: timeOf(t), value: t.snrDb }))}
+            points={measurements.map((t) => ({ id: t.id, time: timeOf(t), value: t.snrDb }))}
+            timeline={timeline}
+            ticks={ticks}
+          />
+          <Strip
+            label="Peak density, 10⁻³ (m/s²)²/Hz"
+            top={densityTop}
+            points={measurements.map((m) => ({
+              id: m.id,
+              time: timeOf(m),
+              value: m.peakPower * 1e3,
+            }))}
             timeline={timeline}
             ticks={ticks}
           />
@@ -343,7 +386,7 @@ export function TrendChart(props: TrendChartProps) {
             <Strip
               label="Anomaly score"
               top={scoreTop}
-              points={trips.flatMap((t) => {
+              points={measurements.flatMap((t) => {
                 const value = scores.get(t.id);
                 return value === undefined ? [] : [{ id: t.id, time: timeOf(t), value }];
               })}
@@ -376,7 +419,7 @@ export function TrendChart(props: TrendChartProps) {
       )}
       {hovered && !band && (
         <Tooltip
-          trip={hovered}
+          measurement={hovered}
           baseline={baseline}
           alert={isAlert(hovered)}
           left={x(timeOf(hovered))}
@@ -432,13 +475,13 @@ function Dimension({ x, y, baselineY, label, bottom, flip }: DimensionProps) {
 }
 
 interface OverviewProps {
-  trips: TripData[];
-  alertTimes: Set<string>;
+  measurements: Measurement[];
+  alertIds: Set<string>;
   timeline: Timeline;
 }
 
 /** Every reading in miniature, with the visible range as a movable window. */
-export function Overview({ trips, alertTimes, timeline }: OverviewProps) {
+export function Overview({ measurements, alertIds, timeline }: OverviewProps) {
   const { overviewX, domain, plotWidth } = timeline;
   const [left, right] = [overviewX(domain[0]), overviewX(domain[1])];
   return (
@@ -450,15 +493,15 @@ export function Overview({ trips, alertTimes, timeline }: OverviewProps) {
       {...timeline.overviewHandlers}
     >
       <rect className="overview-track" x={LEFT} width={plotWidth} height={OVERVIEW_HEIGHT} />
-      {trips.map((trip) => {
-        const alert = alertTimes.has(trip.timestamp);
+      {measurements.map((measurement) => {
+        const alert = alertIds.has(measurement.id);
         const inset = alert ? 5 : 9;
         return (
           <line
-            key={trip.id}
+            key={measurement.id}
             className={alert ? 'overview-tick overview-tick-alert' : 'overview-tick'}
-            x1={overviewX(timeOf(trip))}
-            x2={overviewX(timeOf(trip))}
+            x1={overviewX(timeOf(measurement))}
+            x2={overviewX(timeOf(measurement))}
             y1={inset}
             y2={OVERVIEW_HEIGHT - inset}
           />

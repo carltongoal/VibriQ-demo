@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Sparkline } from '../chart/Sparkline';
 import { ChartControls, chartMargin, Overview, TrendChart } from '../chart/TrendChart';
+import { DAY, meanSince, summarise, timeOf } from '../chart/scales';
 import { useTimeline } from '../chart/useTimeline';
 import { useWidth } from '../chart/useWidth';
 import {
   alertTitle,
   deviationText,
+  formatChange,
   formatDay,
   formatFull,
   formatHz,
@@ -13,10 +15,8 @@ import {
   noAlertsText,
   STATUS,
 } from '../format';
-import type { Alert, Bridge, ProcessingResult, SystemStatus, TripData } from '../types';
+import type { Alert, Site, ProcessingResult, SystemStatus, Measurement } from '../types';
 import { Recordings } from './Recordings';
-import { SampleDrawing } from './SampleDrawing';
-import type { Structure } from './SampleDrawing';
 import { SiteStatus, StatusGlyph } from './Status';
 
 /** The API returns this many alerts for each site, so older ones cannot be marked. */
@@ -44,27 +44,30 @@ function Metric({ label, value, unit, children }: MetricProps) {
 }
 
 interface SiteViewProps {
-  bridge: Bridge;
-  trips: TripData[];
+  site: Site;
+  measurements: Measurement[];
   alerts: Alert[];
   results: ProcessingResult[];
   system: SystemStatus;
-  drawing: Structure | undefined;
   titleBlock: ReactNode;
 }
 
 export function SiteView(props: SiteViewProps) {
-  const { bridge, trips, alerts, results, system, drawing, titleBlock } = props;
+  const { site, measurements, alerts, results, system, titleBlock } = props;
   const [plotRef, width] = useWidth();
-  const timeline = useTimeline(trips, width, chartMargin(width));
+  const timeline = useTimeline(measurements, width, chartMargin(width));
   const { selected } = timeline;
 
-  const baseline = bridge.baselineFreqHz;
-  const latest = trips.at(-1);
+  const baseline = site.baselineFreqHz;
+  const latest = measurements.at(-1);
   const shown = selected ?? latest;
   const averageSnr =
-    trips.length > 0 ? trips.reduce((sum, trip) => sum + trip.snrDb, 0) / trips.length : null;
-  const alertTimes = new Set(alerts.map((alert) => alert.timestamp));
+    measurements.length > 0
+      ? measurements.reduce((sum, measurement) => sum + measurement.snrDb, 0) / measurements.length
+      : null;
+  const alertIds = new Set(alerts.map((alert) => alert.measurementId));
+  const lastWeek = latest && meanSince(measurements, timeOf(latest) - 7 * DAY);
+  const summary = summarise(timeline.visible);
   const scores = new Map(
     results.flatMap(({ id, anomalyScore }) =>
       anomalyScore === null ? [] : [[id, anomalyScore] as const],
@@ -77,20 +80,14 @@ export function SiteView(props: SiteViewProps) {
       <div className="work">
         <header className="site-header">
           <div>
-            <h1>{bridge.name}</h1>
+            <h1>{site.name}</h1>
             <p className="identity">
-              {bridge.location} <span>{bridge.id}</span>
+              {site.location} <span>{site.id}</span>
             </p>
             <p className="site-status">
-              <SiteStatus status={bridge.status} /> {STATUS[bridge.status].meaning}
+              <SiteStatus status={site.status} /> {STATUS[site.status].meaning}
             </p>
           </div>
-          {drawing && (
-            <figure>
-              <SampleDrawing structure={drawing} />
-              <figcaption>Illustration only</figcaption>
-            </figure>
-          )}
         </header>
 
         <dl className="metrics">
@@ -100,11 +97,14 @@ export function SiteView(props: SiteViewProps) {
           <Metric label="Baseline" value={baseline === null ? null : formatHz(baseline)} unit="Hz">
             {baseline === null ? 'Not set, so change can’t be shown' : 'Set for this site'}
           </Metric>
-          <Metric label="Average SNR" value={averageSnr?.toFixed(1) ?? null} unit="dB">
-            <Sparkline trips={trips} field="snrDb" height={22} />
+          <Metric label="7-day mean" value={lastWeek ? formatHz(lastWeek) : null} unit="Hz">
+            {lastWeek && baseline !== null && `${formatChange(lastWeek, baseline)} from baseline`}
           </Metric>
-          <Metric label="Readings" value={String(trips.length)}>
-            {trips[0] ? `Since ${formatDay(trips[0].timestamp)}` : 'None received'}
+          <Metric label="Average SNR" value={averageSnr?.toFixed(1) ?? null} unit="dB">
+            <Sparkline measurements={measurements} field="snrDb" height={22} />
+          </Metric>
+          <Metric label="Readings" value={String(measurements.length)}>
+            {measurements[0] ? `Since ${formatDay(measurements[0].timestamp)}` : 'None received'}
           </Metric>
         </dl>
 
@@ -119,15 +119,17 @@ export function SiteView(props: SiteViewProps) {
             <>
               <TrendChart
                 ref={plotRef}
-                trips={trips}
+                measurements={measurements}
                 baseline={baseline}
-                alertTimes={alertTimes}
+                alertIds={alertIds}
                 scores={scores}
                 scoreThreshold={system.anomalyThreshold}
                 timeline={timeline}
                 width={width}
               />
-              {width > 0 && <Overview trips={trips} alertTimes={alertTimes} timeline={timeline} />}
+              {width > 0 && (
+                <Overview measurements={measurements} alertIds={alertIds} timeline={timeline} />
+              )}
               <p className="legend">
                 <span>
                   <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -144,6 +146,12 @@ export function SiteView(props: SiteViewProps) {
                     {alerts.length >= ALERT_LIMIT && ` (latest ${ALERT_LIMIT} marked)`}
                   </span>
                 )}
+                <span>
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path className="mean" d="M0 6h12" />
+                  </svg>
+                  7-day mean
+                </span>
                 <span>Lines break after three days without a reading.</span>
                 <span className="mouse-only">Drag to zoom.</span>
               </p>
@@ -174,8 +182,7 @@ export function SiteView(props: SiteViewProps) {
                   <button
                     type="button"
                     onClick={() => {
-                      const trip = trips.find((t) => t.timestamp === alert.timestamp);
-                      if (trip) timeline.select(trip.id);
+                      timeline.select(alert.measurementId);
                     }}
                   >
                     <StatusGlyph kind="warning" />
@@ -189,9 +196,44 @@ export function SiteView(props: SiteViewProps) {
               ))}
             </ol>
           ) : (
-            <p className="quiet">{noAlertsText(bridge, trips.length)}</p>
+            <p className="quiet">{noAlertsText(site, measurements.length)}</p>
           )}
         </section>
+
+        {summary && (
+          <section aria-labelledby="statistics">
+            <h2 id="statistics">
+              Statistics <span className="aside">{timeline.visible.length} readings shown</span>
+            </h2>
+            <dl className="facts">
+              <div>
+                <dt>Mean</dt>
+                <dd>{formatHz(summary.mean)} Hz</dd>
+              </div>
+              <div>
+                <dt>Standard deviation</dt>
+                <dd>
+                  {formatHz(summary.deviation)} Hz (
+                  {((summary.deviation / summary.mean) * 100).toFixed(2)}%)
+                </dd>
+              </div>
+              <div>
+                <dt>Lowest</dt>
+                <dd>
+                  {formatHz(summary.low)} Hz
+                  {baseline !== null && ` (${formatChange(summary.low, baseline)})`}
+                </dd>
+              </div>
+              <div>
+                <dt>Highest</dt>
+                <dd>
+                  {formatHz(summary.high)} Hz
+                  {baseline !== null && ` (${formatChange(summary.high, baseline)})`}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
 
         <section aria-labelledby="recording">
           <h2 id="recording">
@@ -229,6 +271,10 @@ export function SiteView(props: SiteViewProps) {
               <div>
                 <dt>SNR</dt>
                 <dd>{shown.snrDb.toFixed(1)} dB</dd>
+              </div>
+              <div>
+                <dt>Peak density</dt>
+                <dd>{(shown.peakPower * 1e3).toPrecision(3)} × 10⁻³ (m/s²)²/Hz</dd>
               </div>
               <div>
                 <dt>Anomaly score</dt>
