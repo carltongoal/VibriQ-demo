@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/processing_result.dart';
 import '../services/capture_controller.dart';
+import '../widgets/app_background.dart';
 import '../widgets/capture_button.dart';
 import '../widgets/capture_visualizer.dart';
 import '../widgets/central_status.dart';
@@ -12,8 +13,13 @@ import '../widgets/target_selector.dart';
 
 class HomePage extends StatefulWidget {
   final CaptureController Function() createController;
+  final VoidCallback onSignOut;
 
-  const HomePage({super.key, required this.createController});
+  const HomePage({
+    super.key,
+    required this.createController,
+    required this.onSignOut,
+  });
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -86,128 +92,90 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF050519), Color(0xFF140B3D)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+    return AppBackground(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Column(
+          children: [
+            HeaderBar(
+              subtitle: _controller.target.name,
+              showSignOut: true,
+              onSignOut: _controller.isRecording || _controller.isBusy
+                  ? null
+                  : widget.onSignOut,
+            ),
+            const SizedBox(height: 16),
+            FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: _buildCard(context),
               ),
             ),
-          ),
-          Positioned(
-            left: -80,
-            top: -80,
-            child: AnimatedContainer(
-              duration: const Duration(seconds: 2),
-              curve: Curves.easeInOut,
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    Colors.deepPurple.withValues(alpha: 0.35),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    HeaderBar(controller: _controller),
-                    const SizedBox(height: 16),
-                    FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: ScaleTransition(
-                        scale: _scaleAnimation,
-                        child: _buildGlassCard(context),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildGlassCard(BuildContext context) {
+  Widget _buildCard(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
-      color: Colors.white.withValues(alpha: 0.04),
-      elevation: 18,
-      shadowColor: Colors.black.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TargetSelector(controller: _controller),
-            const SizedBox(height: 12),
-            Text(
-              'Measurements will be tagged to ${_controller.target.name}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.6),
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TargetSelector(controller: _controller),
+          const SizedBox(height: 12),
+          Text(
+            'Measurements will be tagged to ${_controller.target.name}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: Colors.white.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: 18),
+          QuickStats(controller: _controller),
+          const SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(scale: anim, child: child),
               ),
-            ),
-            const SizedBox(height: 18),
-            QuickStats(controller: _controller),
-            const SizedBox(height: 20),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(scale: anim, child: child),
-                ),
-                child: StateHeader(
-                  key: ValueKey(_controller.phase),
-                  controller: _controller,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            CaptureVisualizer(
-              controller: _controller,
-              animation: _recordingAnimation,
-            ),
-            const SizedBox(height: 18),
-            Center(
-              child: CentralStatus(
+              child: StateHeader(
+                key: ValueKey(_controller.phase),
                 controller: _controller,
-                animation: _cardAnimation,
               ),
             ),
-            const SizedBox(height: 24),
-            CaptureButton(controller: _controller),
-            const SizedBox(height: 18),
-            Text(
-              _footer,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: _controller.phase == CapturePhase.error
-                    ? Colors.redAccent
-                    : Colors.white.withValues(alpha: 0.7),
-              ),
+          ),
+          const SizedBox(height: 18),
+          CaptureVisualizer(
+            controller: _controller,
+            animation: _recordingAnimation,
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: CentralStatus(
+              controller: _controller,
+              animation: _cardAnimation,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 24),
+          CaptureButton(controller: _controller),
+          const SizedBox(height: 18),
+          Text(
+            _footer,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: _controller.phase == CapturePhase.error
+                  ? Colors.redAccent
+                  : Colors.white.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
       ),
     );
   }

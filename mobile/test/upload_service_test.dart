@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vibriq/models/processing_result.dart';
 import 'package:vibriq/models/recording.dart';
+import 'package:vibriq/services/api_client.dart';
 import 'package:vibriq/services/upload_service.dart';
 
 final recording = Recording(const [Sample(0, 0, 0, 9.81)]);
@@ -19,9 +20,8 @@ http.Response reply(String status, {int code = 200, String? detail}) =>
     );
 
 UploadService serviceWith(MockClientHandler handler) => UploadService(
-  apiBase: 'https://example.test',
-  uploadKey: 'upload-key',
-  client: MockClient(handler),
+  ApiClient(apiBase: 'https://example.test', client: MockClient(handler))
+    ..token = 'session-token',
 );
 
 /// Runs [action] on a fake clock and returns its value or error.
@@ -38,23 +38,25 @@ Object? run(
 }
 
 Matcher failsWith(String text) =>
-    isA<UploadException>().having((e) => e.message, 'message', contains(text));
+    isA<ApiException>().having((e) => e.message, 'message', contains(text));
 
 void main() {
-  test('sends the key, site, recording id and file', () {
+  test('sends the session token, recording id and file to the site', () {
     late http.Request sent;
     final service = serviceWith((request) async {
       sent = request;
       return reply('processing', code: 202);
     });
 
-    final result = run(() => service.upload(recording, 'test-bridge'));
+    final result = run(() => service.upload(recording, 'test-rig'));
 
     expect((result! as ProcessingResult).id, 'abc');
-    expect(sent.url.toString(), 'https://example.test/upload');
-    expect(sent.headers['X-API-Key'], 'upload-key');
+    expect(
+      sent.url.toString(),
+      'https://example.test/api/sites/test-rig/recordings',
+    );
+    expect(sent.headers['Authorization'], 'Bearer session-token');
     final body = latin1.decode(sent.bodyBytes);
-    expect(body, contains('name="bridge_id"\r\n\r\ntest-bridge\r\n'));
     expect(body, contains('name="recording_id"\r\n\r\n${recording.id}\r\n'));
     expect(body, contains('name="file"; filename="recording.jsonl.gz"'));
   });
@@ -68,7 +70,7 @@ void main() {
           : reply('processing', code: 202);
     });
 
-    final result = run(() => service.upload(recording, 'test-bridge'));
+    final result = run(() => service.upload(recording, 'test-rig'));
 
     expect(result, isA<ProcessingResult>());
     expect(bodies, hasLength(3));
@@ -86,7 +88,7 @@ void main() {
         throw error;
       });
       expect(
-        run(() => service.upload(recording, 'test-bridge')),
+        run(() => service.upload(recording, 'test-rig')),
         failsWith(message),
       );
       expect(attempts, 3);
@@ -96,7 +98,7 @@ void main() {
   test('times out when the server never answers', () {
     final service = serviceWith((_) => Completer<http.Response>().future);
     expect(
-      run(() => service.upload(recording, 'test-bridge')),
+      run(() => service.upload(recording, 'test-rig')),
       failsWith('did not respond'),
     );
   });
@@ -105,11 +107,11 @@ void main() {
     var attempts = 0;
     final service = serviceWith((_) async {
       attempts++;
-      return http.Response('{"detail": "Unknown bridge"}', 404);
+      return http.Response('{"detail": "No such site"}', 404);
     });
     expect(
       run(() => service.upload(recording, 'nowhere')),
-      failsWith('Unknown bridge'),
+      failsWith('No such site'),
     );
     expect(attempts, 1);
   });
@@ -117,7 +119,7 @@ void main() {
   test('reports a success response that is not a result', () {
     final service = serviceWith((_) async => http.Response('<html>', 200));
     expect(
-      run(() => service.upload(recording, 'test-bridge')),
+      run(() => service.upload(recording, 'test-rig')),
       failsWith('unexpected response'),
     );
   });
@@ -125,7 +127,7 @@ void main() {
   test('polls until the backend reports an outcome', () {
     var polls = 0;
     final service = serviceWith((request) async {
-      expect(request.url.path, '/results/abc');
+      expect(request.url.path, '/api/results/abc');
       return ++polls < 3
           ? reply('processing')
           : reply('rejected', detail: 'Too short');

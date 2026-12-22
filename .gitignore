@@ -1,9 +1,6 @@
 .env
 .env.*
 !.env.example
-*.db
-*.db-*
-*.sqlite*
 
 # Credentials
 *.pem
@@ -39,15 +36,13 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Flutter. Platform folders are generated with `flutter create`.
+# Flutter
 .dart_tool/
 .flutter-plugins-dependencies
 build/
 *.iml
-/mobile/.metadata
 /mobile/config.json
-/mobile/android/
-/mobile/ios/
+/mobile/coverage/
 
 .idea/
 .vscode/
