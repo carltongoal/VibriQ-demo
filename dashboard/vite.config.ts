@@ -1,4 +1,3 @@
-import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -8,7 +7,7 @@ export default defineConfig(({ mode }) => {
   // bundled into browser code.
   const env = loadEnv(mode, '..', ['BACKEND_URL', 'VIBRIQ_DASHBOARD_KEY']);
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react()],
     server: {
       port: 3000,
       proxy: {
