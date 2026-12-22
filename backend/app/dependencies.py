@@ -59,7 +59,7 @@ def signed_in(
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ] = None,
     cookie: Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)] = None,
-    x_csrf_token: Annotated[str, Header(include_in_schema=False)] = "",
+    x_csrf_token: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> SignedIn:
     """Identify the caller by a bearer token (mobile) or a session cookie (browser).
 
@@ -77,7 +77,7 @@ def signed_in(
     if (
         session.csrf_token is not None
         and request.method not in SAFE_METHODS
-        and not secrets.compare_digest(session.csrf_token.encode(), x_csrf_token.encode())
+        and not secrets.compare_digest(session.csrf_token.encode(), (x_csrf_token or "").encode())
     ):
         raise HTTPException(403, "Missing or invalid CSRF token")
     return SignedIn(session, user)
