@@ -96,7 +96,7 @@ The result should show a `peakFreqHz` of 3.5. Add `--amplitude 0` to send noise 
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-The backend tests compare the estimates with known signals and follow uploads through the real API and database. The model tests need `uv sync --extra ml` and are skipped without it. [CI](.github/workflows/ci.yml) runs every check, builds both images and sends a recording through the running containers.
+The backend tests compare the estimates with known signals and follow uploads through the real API and database. The model tests need `uv sync --extra ml` and are skipped without it. [CI](.github/workflows/ci.yml) runs every check, builds both images, sends a recording through the running containers and scans for secrets and known vulnerabilities.
 
 ## Limitations
 
