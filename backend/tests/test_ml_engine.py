@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from pydantic import SecretStr
 
 from app.config import Settings
 from app.ml_engine import load_scorer
@@ -31,8 +32,7 @@ def build_stand_in() -> torch.nn.Module:
 
 def settings(weights: Path | None) -> Settings:
     return Settings(
-        upload_key="upload-key-for-tests",
-        dashboard_key="dashboard-key-for-tests",
+        database_url=SecretStr("postgresql://unused"),
         model_factory="tests.test_ml_engine:build_stand_in",
         model_weights=None if weights is None else str(weights),
     )

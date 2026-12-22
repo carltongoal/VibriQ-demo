@@ -1,5 +1,4 @@
 import gzip
-import json
 
 import numpy as np
 import pytest
@@ -7,18 +6,16 @@ import pytest
 from app.recordings import (
     MalformedRecordingError,
     RecordingTooLargeError,
-    decode_json,
     decode_jsonl_gz,
 )
-from tests.signals import as_dicts, as_jsonl_gz, recording
+from tests.signals import as_jsonl_gz, recording
 
 GOOD = '{"t": 0.0, "ax": 0.1, "ay": 0.2, "az": 9.8}'
 
 
-def test_both_formats_decode_to_the_same_array() -> None:
+def test_samples_survive_decoding_exactly() -> None:
     samples = recording(4.0, seconds=1)
     np.testing.assert_array_equal(decode_jsonl_gz(as_jsonl_gz(samples), 10**6, 100), samples)
-    np.testing.assert_array_equal(decode_json(json.dumps(as_dicts(samples)).encode(), 100), samples)
 
 
 @pytest.mark.parametrize(
