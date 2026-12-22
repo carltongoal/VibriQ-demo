@@ -53,7 +53,7 @@ jobs:
             --max-retries 0 --execute-now --wait
 
       # Analysis runs after the upload response, so the CPU must stay allocated between
-      # requests. In-flight work is tracked per process, so there is one instance.
+      # requests. The limits on waiting recordings apply to each process, so there is one instance.
       - name: Deploy the backend
         run: |
           gcloud run deploy vibriq-backend \

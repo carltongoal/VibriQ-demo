@@ -19,6 +19,7 @@ Run the checks for each part you change, from its directory.
 | Analysis | `uv run python -m scripts.evaluate_estimator` from `backend` |
 | Dashboard | `npm run format:check`, `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
+| Whole stack | `npm run test:e2e` from `dashboard`, against a running Compose stack |
 
 Backend tests need PostgreSQL and `VIBRIQ_TEST_DATABASE_URL`. Type checks need `uv sync --extra ml`. The README explains both.
 
@@ -32,7 +33,9 @@ Backend tests need PostgreSQL and `VIBRIQ_TEST_DATABASE_URL`. Type checks need `
 
 ## Claims to avoid
 
-- A spectral peak is not always a natural frequency. Machinery and footfall also produce peaks.
+- The reported frequency belongs to the clearest peak. That is not always the largest vibration, and not always a natural frequency.
+- The peak-to-background ratio is not a signal-to-noise ratio.
+- Demo readings are simulated, and must stay labelled and apart from live data.
 - A change in frequency is not proof of damage. Temperature and occupancy also cause changes.
 - The absence of an alert does not mean that a structure is safe.
 - Synthetic results show that the method works on known signals, not how accurate a phone is on a real building.

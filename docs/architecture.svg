@@ -11,14 +11,15 @@
 <path d="M138 298 V354" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
 <rect x="366" y="74" width="200" height="84" rx="6" fill="#fff" stroke="#8c959f"/><text x="380" y="99" font-size="14" font-weight="600" fill="#1f2328">Upload API</text><text x="380" y="120" font-size="12.5" fill="#57606a">Session and site permission</text><text x="380" y="138" font-size="12.5" fill="#57606a">Size limits, sample checks</text>
 <rect x="366" y="214" width="200" height="84" rx="6" fill="#fff" stroke="#8c959f"/><text x="380" y="239" font-size="14" font-weight="600" fill="#1f2328">Quality checks</text><text x="380" y="260" font-size="12.5" fill="#57606a">Duration, rate and gaps</text><text x="380" y="278" font-size="12.5" fill="#57606a">Rejects with a reason</text>
-<rect x="366" y="354" width="200" height="84" rx="6" fill="#fff" stroke="#8c959f"/><text x="380" y="379" font-size="14" font-weight="600" fill="#1f2328">Spectral analysis</text><text x="380" y="400" font-size="12.5" fill="#57606a">Welch PSD of each axis</text><text x="380" y="418" font-size="12.5" fill="#57606a">Interpolated peak, SNR</text>
+<rect x="366" y="354" width="200" height="84" rx="6" fill="#fff" stroke="#8c959f"/><text x="380" y="379" font-size="14" font-weight="600" fill="#1f2328">Spectral analysis</text><text x="380" y="400" font-size="12.5" fill="#57606a">Welch PSD of each axis</text><text x="380" y="418" font-size="12.5" fill="#57606a">Peak against background</text>
 <path d="M466 158 V214" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="476" y="184" font-size="12" text-anchor="start" fill="#424a53">202, then background task</text>
 <path d="M466 298 V354" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="606" y="354" width="200" height="84" rx="6" fill="#ddeaf7" stroke="#0a5aa6" stroke-dasharray="6 4"/><text x="620" y="379" font-size="14" font-weight="600" fill="#1f2328">Anomaly scoring</text><text x="620" y="400" font-size="12.5" fill="#57606a">Optional PyTorch interface</text><text x="620" y="418" font-size="12.5" fill="#57606a">No model included</text>
-<path d="M566 396 H606" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="606" y="354" width="200" height="84" rx="6" fill="#ddeaf7" stroke="#0a5aa6" stroke-dasharray="6 4"/><text x="620" y="379" font-size="14" font-weight="600" fill="#1f2328">Anomaly scoring</text><text x="620" y="400" font-size="12.5" fill="#57606a">Interface included</text><text x="620" y="418" font-size="12.5" fill="#57606a">Model supplied separately</text>
+<path d="M566 372 H586 V256 H606" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M566 412 H606" fill="none" stroke="#0a5aa6" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)"/>
 <rect x="606" y="214" width="200" height="84" rx="6" fill="#fff" stroke="#1a7f5a"/><text x="620" y="239" font-size="14" font-weight="600" fill="#1f2328">PostgreSQL</text><text x="620" y="260" font-size="12.5" fill="#57606a">Users, sessions, sites</text><text x="620" y="278" font-size="12.5" fill="#57606a">Measurements, alerts, results</text>
-<path d="M706 354 V298" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M706 354 V298" fill="none" stroke="#0a5aa6" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)"/>
 <text x="716" y="330" font-size="12" text-anchor="start" fill="#424a53">optional score</text>
 <rect x="606" y="74" width="200" height="84" rx="6" fill="#fff" stroke="#8c959f"/><text x="620" y="99" font-size="14" font-weight="600" fill="#1f2328">Read API</text><text x="620" y="120" font-size="12.5" fill="#57606a">Only the user's own sites</text><text x="620" y="138" font-size="12.5" fill="#57606a">Trends, alerts, outcomes</text>
 <path d="M706 214 V158" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
@@ -31,4 +32,5 @@
 <text x="864" y="86" font-size="12" text-anchor="middle" fill="#424a53">session</text>
 <text x="864" y="101" font-size="12" text-anchor="middle" fill="#424a53">cookie</text>
 <path d="M1003 214 V158" fill="none" stroke="#424a53" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M922 372 H966" stroke="#0a5aa6" stroke-width="1.6" stroke-dasharray="6 4"/><text x="976" y="376" font-size="12.5" fill="#57606a">Optional</text>
 </svg>
