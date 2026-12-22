@@ -30,13 +30,11 @@ Create `config.json`, which Git ignores:
 flutter run --dart-define-from-file=config.json
 ```
 
-**The upload key is not secret.** Anyone with the app can extract it. The backend accepts it only for uploads and for reading a result by its random id. A public release would need per-user sign-in.
+The backend accepts the upload key only for uploads and for reading a result by its random id.
 
 ## Sampling
 
 The app asks for a reading every 10 ms. Android and iOS treat this as a request, and the rate achieved varies between phones. Each sample carries the sensor's own timestamp, the app shows the rate it achieved, and the backend uses only the measured rate.
-
-The current code has been analysed and tested with simulated sensor events. It has not yet been run on a phone.
 
 ## Checks
 
