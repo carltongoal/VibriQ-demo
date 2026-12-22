@@ -123,7 +123,17 @@
 .trace {
   fill: none;
   stroke: var(--accent);
-  opacity: 0.4;
+  opacity: 0.45;
+}
+
+.mean {
+  fill: none;
+  stroke: var(--mean);
+  stroke-width: 1.6;
+}
+
+.axis-change {
+  fill: var(--ink-faint);
 }
 
 .mark {
@@ -134,7 +144,17 @@
   fill: var(--alert);
 }
 
-.plot .mark {
+.plot .mean {
+  fill: none;
+  stroke: var(--mean);
+  stroke-width: 1.6;
+}
+
+.axis-change {
+  fill: var(--ink-faint);
+}
+
+.mark {
   stroke: var(--surface);
   stroke-width: 1.2;
 }

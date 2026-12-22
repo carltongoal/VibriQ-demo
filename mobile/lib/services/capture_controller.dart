@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../config.dart';
-import '../models/bridge_target.dart';
 import '../models/processing_result.dart';
+import '../models/site.dart';
+import 'api_client.dart';
 import 'sensor_service.dart';
 import 'upload_service.dart';
 
@@ -18,7 +19,9 @@ class CaptureController extends ChangeNotifier {
   Timer? _countdown;
   bool _disposed = false;
 
-  BridgeTarget target = bridgeTargets.first;
+  /// Never empty.
+  final List<Site> sites;
+  Site target;
   CapturePhase phase = CapturePhase.idle;
   int remainingSeconds = recordDuration.inSeconds;
 
@@ -32,9 +35,11 @@ class CaptureController extends ChangeNotifier {
   double? sampleRateHz;
 
   CaptureController({
+    required this.sites,
     required SensorService sensor,
     required UploadService uploader,
-  }) : _sensor = sensor,
+  }) : target = sites.first,
+       _sensor = sensor,
        _uploader = uploader;
 
   bool get isRecording => phase == CapturePhase.recording;
@@ -44,7 +49,7 @@ class CaptureController extends ChangeNotifier {
 
   double get progress => 1 - remainingSeconds / recordDuration.inSeconds;
 
-  void selectTarget(BridgeTarget value) {
+  void selectTarget(Site value) {
     if (isRecording || isBusy) return;
     target = value;
     notifyListeners();
@@ -91,7 +96,7 @@ class CaptureController extends ChangeNotifier {
           result = outcome;
           _setPhase(CapturePhase.done);
       }
-    } on UploadException catch (e) {
+    } on ApiException catch (e) {
       _fail(e.message);
     }
   }
@@ -117,7 +122,6 @@ class CaptureController extends ChangeNotifier {
     _disposed = true;
     _countdown?.cancel();
     _sensor.stop();
-    _uploader.close();
     super.dispose();
   }
 }

@@ -9,12 +9,10 @@ import io
 import zlib
 
 import numpy as np
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
-from app.models import Sample
+from app.schemas import Sample
 from app.spectral import FloatArray
-
-_samples = TypeAdapter(list[Sample])
 
 
 class MalformedRecordingError(ValueError):
@@ -39,7 +37,8 @@ def decode_jsonl_gz(payload: bytes, max_bytes: int, max_samples: int) -> FloatAr
     # for every sample.
     if not data:
         raise MalformedRecordingError("Recording is empty")
-    _check_count(data.count(b"\n"), max_samples)
+    if data.count(b"\n") > max_samples:
+        raise RecordingTooLargeError(f"Recording has more than {max_samples} samples")
     lines = data.removesuffix(b"\n").split(b"\n")
     samples = np.empty((len(lines), 4))
     for i, line in enumerate(lines):
@@ -48,23 +47,6 @@ def decode_jsonl_gz(payload: bytes, max_bytes: int, max_samples: int) -> FloatAr
         except ValidationError as e:
             raise MalformedRecordingError(f"Line {i + 1} is not a valid sample") from e
     return samples
-
-
-def decode_json(payload: bytes, max_samples: int) -> FloatArray:
-    """Decode a JSON array of samples into an (n, 4) array of t, ax, ay, az."""
-    _check_count(payload.count(b"{"), max_samples)
-    try:
-        samples = _samples.validate_json(payload)
-    except ValidationError as e:
-        raise MalformedRecordingError("File is not a JSON array of valid samples") from e
-    if not samples:
-        raise MalformedRecordingError("Recording is empty")
-    return np.array([_values(s) for s in samples])
-
-
-def _check_count(count: int, max_samples: int) -> None:
-    if count > max_samples:
-        raise RecordingTooLargeError(f"Recording has more than {max_samples} samples")
 
 
 def _values(sample: Sample) -> tuple[float, float, float, float]:

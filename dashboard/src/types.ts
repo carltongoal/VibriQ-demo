@@ -1,20 +1,26 @@
-// Mirrors backend/app/models.py.
+// Mirrors backend/app/schemas.py.
 
-export type BridgeStatus = 'UNASSESSED' | 'OK' | 'WARNING';
+export interface Session {
+  user: { id: string; email: string };
+  csrfToken: string;
+  expiresAt: string;
+}
+
+export type SiteStatusName = 'UNASSESSED' | 'OK' | 'WARNING';
 export type ResultStatus = 'processing' | 'complete' | 'rejected' | 'failed';
 
-export interface Bridge {
+export interface Site {
   id: string;
   name: string;
   location: string;
   baselineFreqHz: number | null;
-  status: BridgeStatus;
+  status: SiteStatusName;
   lastUpdate: string | null;
 }
 
-export interface TripData {
+export interface Measurement {
   id: string;
-  bridgeId: string;
+  siteId: string;
   timestamp: string;
   peakFreqHz: number;
   peakPower: number;
@@ -25,7 +31,7 @@ export interface TripData {
 
 export interface ProcessingResult {
   id: string;
-  bridgeId: string;
+  siteId: string;
   timestamp: string;
   status: ResultStatus;
   detail: string | null;
@@ -37,7 +43,8 @@ export interface ProcessingResult {
 
 export interface Alert {
   id: number;
-  bridgeId: string;
+  measurementId: string;
+  siteId: string;
   timestamp: string;
   type: string;
   message: string;
@@ -50,8 +57,8 @@ export interface SystemStatus {
 }
 
 export interface DashboardResponse {
-  bridges: Bridge[];
-  trips: Record<string, TripData[]>;
+  sites: Site[];
+  measurements: Record<string, Measurement[]>;
   alerts: Record<string, Alert[]>;
   systemStatus: SystemStatus;
 }

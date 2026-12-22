@@ -46,7 +46,7 @@ class QuickStats extends StatelessWidget {
                 icon: Icons.location_on_outlined,
                 label: 'Target Site',
                 value: controller.target.name,
-                caption: controller.target.description,
+                caption: controller.target.location,
                 accent: const Color(0xFF7C3AED),
               ),
             ),

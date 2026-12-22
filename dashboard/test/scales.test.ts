@@ -5,14 +5,16 @@ import {
   DAY,
   frequencyScale,
   HOUR,
+  meanSince,
   niceMax,
+  summarise,
   timeTicks,
 } from '../src/chart/scales';
-import type { TripData } from '../src/types';
+import type { Measurement } from '../src/types';
 
-const trip = (peakFreqHz: number, time = 0): TripData => ({
+const measurement = (peakFreqHz: number, time = 0): Measurement => ({
   id: String(time),
-  bridgeId: 'b',
+  siteId: 'b',
   timestamp: new Date(time).toISOString(),
   peakFreqHz,
   peakPower: 1,
@@ -28,7 +30,7 @@ test.each([
   { values: [0.8], baseline: 0.75 },
 ])('the frequency axis covers $values and a baseline of $baseline', ({ values, baseline }) => {
   const scale = frequencyScale(
-    values.map((hz) => trip(hz)),
+    values.map((hz) => measurement(hz)),
     baseline,
   );
   for (const hz of [...values, ...(baseline === null ? [] : [baseline])]) {
@@ -41,7 +43,7 @@ test.each([
 });
 
 test('readings just off a gridline are counted with it', () => {
-  const counts = countByBand([trip(1.497), trip(1.503), trip(1.63)], 0.125);
+  const counts = countByBand([measurement(1.497), measurement(1.503), measurement(1.63)], 0.125);
   expect([...counts]).toEqual([
     [1.5, 2],
     [1.625, 1],
@@ -62,7 +64,7 @@ test('time ticks suit both an hour and a year of readings', () => {
 });
 
 test('the line breaks where no reading arrived for more than three days', () => {
-  const runs = continuousRuns([0, 1, 4, 8].map((day) => trip(1, day * DAY)));
+  const runs = continuousRuns([0, 1, 4, 8].map((day) => measurement(1, day * DAY)));
   expect(runs.map((run) => run.length)).toEqual([3, 1]);
 });
 
@@ -70,4 +72,16 @@ test('scale limits are round and never below the data', () => {
   expect(niceMax([24.6])).toBe(30);
   expect(niceMax([0.042])).toBeCloseTo(0.05);
   expect(niceMax([0])).toBe(1);
+});
+
+test('statistics use the sample standard deviation and need two readings', () => {
+  expect(summarise([measurement(1.5)])).toBeNull();
+  const summary = summarise([measurement(1), measurement(2), measurement(3)]);
+  expect(summary).toEqual({ mean: 2, deviation: 1, low: 1, high: 3 });
+});
+
+test('the weekly mean covers only the readings in its window', () => {
+  const measurements = [0, 5, 9].map((day) => measurement(day + 1, day * DAY));
+  expect(meanSince(measurements, 2 * DAY, 9 * DAY)).toBe(8);
+  expect(meanSince(measurements, 10 * DAY)).toBeNull();
 });

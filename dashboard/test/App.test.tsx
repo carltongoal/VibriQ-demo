@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import App from '../src/App';
-import type { DashboardResponse, ProcessingResult, TripData } from '../src/types';
+import type { DashboardResponse, Measurement, ProcessingResult, Session } from '../src/types';
 
 const dashboard: DashboardResponse = {
-  bridges: [
+  sites: [
     {
-      id: 'test-bridge',
+      id: 'test-rig',
       name: 'Test Rig',
       location: 'Synthetic data',
       baselineFreqHz: 3.5,
@@ -14,14 +14,14 @@ const dashboard: DashboardResponse = {
       lastUpdate: null,
     },
   ],
-  trips: { 'test-bridge': [] },
-  alerts: { 'test-bridge': [] },
+  measurements: { 'test-rig': [] },
+  alerts: { 'test-rig': [] },
   systemStatus: { processingCount: 0, scoringEnabled: false, anomalyThreshold: null },
 };
 
 const rejected: ProcessingResult = {
   id: 'r1',
-  bridgeId: 'test-bridge',
+  siteId: 'test-rig',
   timestamp: '2026-12-22T10:00:00Z',
   status: 'rejected',
   detail: 'Recording lasts 10.0 s; at least 16 s is needed',
@@ -33,9 +33,27 @@ const rejected: ProcessingResult = {
 
 const fetchMock = vi.fn<typeof fetch>();
 
+const session: Session = {
+  user: { id: 'u1', email: 'operator@example.com' },
+  csrfToken: 'csrf-token',
+  expiresAt: '2026-12-23T10:00:00Z',
+};
+
 function respond(results: ProcessingResult[], response = dashboard) {
+  const bodies: Record<string, unknown> = {
+    '/api/auth/session': session,
+    '/api/dashboard': response,
+    '/api/results': results,
+  };
+  fetchMock.mockImplementation((url) => Promise.resolve(Response.json(bodies[url as string])));
+}
+
+/** Signed in, but the backend cannot answer the data requests. */
+function respondWithFailure() {
   fetchMock.mockImplementation((url) =>
-    Promise.resolve(Response.json(url === '/api/dashboard' ? response : results)),
+    Promise.resolve(
+      url === '/api/auth/session' ? Response.json(session) : new Response(null, { status: 502 }),
+    ),
   );
 }
 
@@ -62,14 +80,14 @@ afterEach(() => {
 });
 
 const openSite = async (name: RegExp) => {
-  const sites = within(screen.getByRole('navigation', { name: 'Sites' }));
-  fireEvent.click(await vi.waitFor(() => sites.getByRole('button', { name })));
+  const sites = await vi.waitFor(() => screen.getByRole('navigation', { name: 'Sites' }));
+  fireEvent.click(await vi.waitFor(() => within(sites).getByRole('button', { name })));
 };
 
 test('shows backend data, including why a recording was rejected', async () => {
   respond([rejected]);
   render(<App />);
-  expect(screen.getByText(/Loading data/)).toBeTruthy();
+  expect(await screen.findByText(/Loading data/)).toBeTruthy();
   expect(await screen.findByText('Connected')).toBeTruthy();
   expect(screen.getByText(rejected.detail ?? '')).toBeTruthy();
 });
@@ -84,11 +102,11 @@ test('a site without measurements shows no values', async () => {
 });
 
 test('an unavailable backend shows an error and never sample data', async () => {
-  fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 502 })));
+  respondWithFailure();
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toContain('502');
   expect(screen.getByText('Disconnected')).toBeTruthy();
-  expect(screen.queryByText(/Aldermoor House/)).toBeNull();
+  expect(screen.queryByText(/Nancy Rothwell Building/)).toBeNull();
 });
 
 test('a later failure keeps the last data and marks it as such', async () => {
@@ -109,20 +127,22 @@ test('sample data is shown only on request and is labelled', async () => {
   render(<App />);
   await screen.findByText('Connected');
   fireEvent.click(screen.getByRole('button', { name: 'View sample data' }));
-  expect(screen.getByRole('status').textContent).toContain('invented');
-  expect(screen.getAllByRole('button', { name: /Aldermoor House/ }).length).toBeGreaterThan(0);
+  expect(screen.getByRole('status').textContent).toContain('not measurements');
+  expect(screen.getAllByRole('button', { name: /Nancy Rothwell Building/ }).length).toBeGreaterThan(
+    0,
+  );
   expect(screen.queryByText('Connected')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Return to live data' }));
-  expect(screen.queryAllByText(/Aldermoor House/)).toHaveLength(0);
+  expect(screen.queryAllByText(/Nancy Rothwell Building/)).toHaveLength(0);
 });
 
 const HOUR_MS = 3_600_000;
 const start = Date.parse('2026-12-01T09:00:00Z');
 
 /** A phone's true sampling rate puts readings slightly off the nominal frequency steps. */
-const reading = (day: number, peakFreqHz: number): TripData => ({
+const reading = (day: number, peakFreqHz: number): Measurement => ({
   id: `t${day}`,
-  bridgeId: 'test-bridge',
+  siteId: 'test-rig',
   timestamp: new Date(start + day * 24 * HOUR_MS).toISOString(),
   peakFreqHz,
   peakPower: 0.0003,
@@ -131,8 +151,11 @@ const reading = (day: number, peakFreqHz: number): TripData => ({
   durationS: 30,
 });
 
-const complete = (trip: TripData, anomalyScore: number | null = null): ProcessingResult => ({
-  ...trip,
+const complete = (
+  measurement: Measurement,
+  anomalyScore: number | null = null,
+): ProcessingResult => ({
+  ...measurement,
   status: 'complete',
   detail: null,
   anomalyScore,
@@ -142,15 +165,16 @@ const complete = (trip: TripData, anomalyScore: number | null = null): Processin
 const alertDay = 5;
 const readings = Array.from({ length: 40 }, (_, day) => reading(day, day === alertDay ? 3 : 3.497));
 
-const measured = (trips: TripData[]): DashboardResponse => ({
+const measured = (measurements: Measurement[]): DashboardResponse => ({
   ...dashboard,
-  trips: { 'test-bridge': trips },
+  measurements: { 'test-rig': measurements },
   alerts: {
-    'test-bridge': [
+    'test-rig': [
       {
         id: 1,
-        bridgeId: 'test-bridge',
-        timestamp: trips[alertDay]?.timestamp ?? '',
+        measurementId: `t${alertDay}`,
+        siteId: 'test-rig',
+        timestamp: measurements[alertDay]?.timestamp ?? '',
         type: 'frequency_deviation',
         message: 'Peak frequency is -14.3% from the baseline',
       },
@@ -158,7 +182,9 @@ const measured = (trips: TripData[]): DashboardResponse => ({
   },
 });
 
-async function openMeasuredSite(results = readings.map((trip) => complete(trip)).reverse()) {
+async function openMeasuredSite(
+  results = readings.map((measurement) => complete(measurement)).reverse(),
+) {
   respond(results, measured(readings));
   render(<App />);
   await openSite(/Test Rig/);
@@ -215,7 +241,19 @@ test('scores are charted only when the backend provides them', async () => {
   expect(shownRecording()).toContain('Unscored');
   cleanup();
 
-  const scored = await openMeasuredSite(readings.map((trip) => complete(trip, 0.42)).reverse());
+  const scored = await openMeasuredSite(
+    readings.map((measurement) => complete(measurement, 0.42)).reverse(),
+  );
   expect(scored.textContent).toContain('Anomaly score');
   expect(shownRecording()).toContain('0.420');
+});
+
+test('statistics describe the readings in view', async () => {
+  await openMeasuredSite();
+  const statistics = () => screen.getByRole('region', { name: /Statistics/ }).textContent;
+  expect(statistics()).toContain('40 readings shown');
+  expect(statistics()).toContain('Lowest3.000 Hz (−14.3%)');
+  fireEvent.click(screen.getByRole('button', { name: '14 days' }));
+  expect(statistics()).toContain('14 readings shown');
+  expect(statistics()).toContain('Lowest3.497 Hz (−0.1%)');
 });

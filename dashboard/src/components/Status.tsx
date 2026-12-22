@@ -1,5 +1,5 @@
 import { STATUS } from '../format';
-import type { BridgeStatus } from '../types';
+import type { SiteStatusName } from '../types';
 
 export type GlyphKind = 'good' | 'warning' | 'failed' | 'none' | 'busy';
 
@@ -18,13 +18,13 @@ export function StatusGlyph({ kind }: { kind: GlyphKind }) {
   );
 }
 
-const GLYPHS: Record<BridgeStatus, GlyphKind> = {
+const GLYPHS: Record<SiteStatusName, GlyphKind> = {
   OK: 'good',
   WARNING: 'warning',
   UNASSESSED: 'none',
 };
 
-export function SiteStatus({ status }: { status: BridgeStatus }) {
+export function SiteStatus({ status }: { status: SiteStatusName }) {
   return (
     <span className={`status status-${status.toLowerCase()}`}>
       <StatusGlyph kind={GLYPHS[status]} />

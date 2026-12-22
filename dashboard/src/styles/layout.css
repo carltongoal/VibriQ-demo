@@ -63,6 +63,15 @@
   white-space: nowrap;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 .notice {
   padding: 8px var(--gutter);
   border-bottom: 1px solid var(--line);
@@ -151,22 +160,9 @@
   display: flex;
   justify-content: space-between;
   gap: 32px;
-  min-height: 118px;
 
   > div {
     padding-top: 6px;
-  }
-
-  figure {
-    flex: none;
-    width: 232px;
-    margin-bottom: -14px;
-  }
-
-  figcaption {
-    color: var(--ink-faint);
-    font-size: 12px;
-    text-align: right;
   }
 }
 
@@ -180,13 +176,13 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin-top: 24px;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 18px;
   border-block: 1px solid var(--line-strong);
 
   > div {
     min-width: 0;
-    padding: 14px 20px 13px;
+    padding: 11px 16px 10px;
     border-left: 1px solid var(--line);
 
     &:first-child {
@@ -212,6 +208,13 @@
 
 .alert-count {
   color: var(--alert);
+}
+
+.aside {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .alerts {
@@ -381,10 +384,6 @@
     padding: 18px 0;
     transition: background-color 120ms ease;
 
-    &.with-drawing {
-      grid-template-columns: 170px 190px minmax(0, 1fr) 190px;
-    }
-
     &:hover {
       background: var(--surface-sunken);
     }
@@ -420,39 +419,61 @@
   }
 }
 
-/* Drawings of sample sites */
+/* Sign-in */
 
-.drawing {
-  width: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: var(--ink);
+.sign-in {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  padding: 24px var(--gutter);
 
-  * {
-    vector-effect: non-scaling-stroke;
+  form {
+    display: grid;
+    gap: 16px;
+    width: min(360px, calc(100vw - 2 * var(--gutter)));
   }
 
-  .line {
-    stroke-width: 0.7;
+  h1 {
+    margin: 12px 0 4px;
   }
 
-  .line-fine {
-    stroke-width: 0.5;
-    opacity: 0.45;
+  label {
+    display: grid;
+    gap: 6px;
+    color: var(--ink-soft);
+    font-size: 13px;
   }
 
-  .line-edge {
-    stroke-width: 1.2;
+  input {
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-raised);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+}
+
+.sign-in-message {
+  min-height: 20px;
+  color: var(--alert-ink);
+}
+
+.primary {
+  height: 42px;
+  background: var(--accent);
+  color: #001226;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 120ms var(--ease-out);
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
-  .line-ground {
-    stroke-width: 2.2;
-  }
-
-  .line-axis {
-    stroke: var(--accent);
-    stroke-width: 0.8;
-    stroke-dasharray: 12 3 2 3;
+  &:disabled {
+    opacity: 0.6;
   }
 }
 
@@ -520,13 +541,8 @@
   }
 
   .bar-status,
-  .site-header figure,
-  .schedule .drawing {
+  .account span {
     display: none;
-  }
-
-  .site-header {
-    min-height: 0;
   }
 
   .metrics {
@@ -567,8 +583,7 @@
     }
   }
 
-  .schedule button,
-  .schedule button.with-drawing {
+  .schedule button {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
 

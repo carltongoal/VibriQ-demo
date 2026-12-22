@@ -16,6 +16,10 @@ updates:
     directories: [/backend, /dashboard]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

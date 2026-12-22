@@ -16,7 +16,6 @@ from app.spectral import (
 from tests.signals import HORIZONTAL, VERTICAL, recording
 
 SEGMENT_S = 8.0
-BIN_HZ = 1 / SEGMENT_S
 
 
 def estimate(samples: FloatArray) -> Peak:
@@ -48,7 +47,7 @@ def test_gap_is_measured() -> None:
 @pytest.mark.parametrize("freq", [2.0, 6.5, 12.0])
 def test_frequency_does_not_depend_on_rate(rate: int, freq: float) -> None:
     peak = estimate(recording(freq, rate=rate))
-    assert peak.frequency_hz == pytest.approx(freq, abs=BIN_HZ)
+    assert peak.frequency_hz == pytest.approx(freq, abs=0.01)
 
 
 def test_psd_integrates_to_signal_variance() -> None:
@@ -61,7 +60,7 @@ def test_psd_integrates_to_signal_variance() -> None:
 @pytest.mark.parametrize("direction", [HORIZONTAL, (0.0, 1.0, 0.0), VERTICAL, (0.6, 0.5, 0.62)])
 def test_vibration_is_found_in_any_direction(direction: tuple[float, float, float]) -> None:
     peak = estimate(recording(4.0, direction=direction))
-    assert peak.frequency_hz == pytest.approx(4.0)
+    assert peak.frequency_hz == pytest.approx(4.0, abs=0.005)
     assert peak.snr_db > 20
 
 
@@ -70,8 +69,8 @@ def test_magnitude_would_double_a_horizontal_frequency() -> None:
     samples = recording(4.0, direction=HORIZONTAL, amplitude=0.5, noise=0.0005)
     magnitude = np.linalg.norm(samples[:, 1:], axis=1)
     peak = find_peak(*welch_psd(magnitude, 100.0, SEGMENT_S), 0.75, 25)
-    assert peak.frequency_hz == pytest.approx(8.0)
-    assert estimate(samples).frequency_hz == pytest.approx(4.0)
+    assert peak.frequency_hz == pytest.approx(8.0, abs=0.005)
+    assert estimate(samples).frequency_hz == pytest.approx(4.0, abs=0.005)
 
 
 def test_snr_is_a_power_ratio() -> None:
@@ -92,7 +91,7 @@ def test_peak_outside_band_is_marked() -> None:
     assert find_peak(f, p, 0.75, 10).at_band_edge
     wide = find_peak(f, p, 0.75, 25)
     assert not wide.at_band_edge
-    assert wide.frequency_hz == pytest.approx(10.2, abs=BIN_HZ)
+    assert wide.frequency_hz == pytest.approx(10.2, abs=0.01)
 
 
 def changing_rate(*parts: tuple[float, float]) -> FloatArray:
@@ -115,7 +114,7 @@ def test_rounded_timestamps_are_consistent(rate: int) -> None:
 def test_rate_change_is_hidden_by_the_average_but_not_by_segments() -> None:
     t = changing_rate((80, 15), (120, 15))
     assert measure_sampling(t).rate_hz == pytest.approx(100, rel=1e-3)
-    assert estimate(recording(5.0, t=t)).frequency_hz == pytest.approx(4.12, abs=0.01)
+    assert estimate(recording(5.0, t=t)).frequency_hz == pytest.approx(4.17, abs=0.01)
     assert consistency(t).rate_deviation == pytest.approx(0.2, abs=0.01)
 
 
@@ -131,3 +130,10 @@ def test_one_short_gap_does_not_count_as_jitter() -> None:
     t[1500:] += 0.08
     assert consistency(t).jitter_s < 1e-3
     assert consistency(t).rate_deviation < 0.02
+
+
+def test_frequency_is_resolved_between_the_bins_of_the_spectrum() -> None:
+    """The bins are 0.125 Hz apart, so the nearest one can be 0.06 Hz from the true value."""
+    for seed, freq in enumerate(np.linspace(1.4, 1.6, 9)):
+        peak = estimate(recording(float(freq), seed=seed))
+        assert peak.frequency_hz == pytest.approx(freq, abs=0.005)

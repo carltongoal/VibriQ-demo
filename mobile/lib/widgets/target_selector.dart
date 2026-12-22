@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/bridge_target.dart';
+import '../models/site.dart';
 import '../services/capture_controller.dart';
 
 class TargetSelector extends StatelessWidget {
@@ -34,7 +34,7 @@ class TargetSelector extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           DropdownButtonHideUnderline(
-            child: DropdownButton<BridgeTarget>(
+            child: DropdownButton<Site>(
               isExpanded: true,
               dropdownColor: const Color(0xFF1B1230),
               value: controller.target,
@@ -47,15 +47,15 @@ class TargetSelector extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
               borderRadius: BorderRadius.circular(16),
-              items: bridgeTargets
+              items: controller.sites
                   .map(
-                    (target) => DropdownMenuItem<BridgeTarget>(
+                    (target) => DropdownMenuItem<Site>(
                       value: target,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            target.icon,
+                            Icons.apartment_rounded,
                             size: 20,
                             color: Colors.purple[200],
                           ),
@@ -74,7 +74,7 @@ class TargetSelector extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 Text(
-                                  target.description,
+                                  target.location,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: Colors.white.withValues(alpha: 0.6),
                                     fontSize: 11,
