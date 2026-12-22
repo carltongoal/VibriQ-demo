@@ -1,22 +1,27 @@
 # Cloud Run deployment example
 
-[deploy.example.yml](deploy.example.yml) builds both images, pushes them to Artifact Registry and deploys them to Cloud Run. It is inactive and has not been run in this form. Every identifier in it is a placeholder.
+[deploy.example.yml](deploy.example.yml) is a GitHub Actions workflow that builds both images, pushes them to Artifact Registry and deploys them to Cloud Run. It is provided as a reference, uses placeholder identifiers and has not been deployed.
+
+## Architecture
+
+| Service | Access | Configuration |
+|---|---|---|
+| `vibriq-backend` | Public endpoint, protected by API keys | One instance, with CPU always allocated for background analysis |
+| `vibriq-dashboard` | Restricted by Cloud Run IAM | Reads from the backend through `BACKEND_URL` |
+
+GitHub authenticates through Workload Identity Federation, which issues short-lived credentials, so no service account key is stored. Each service runs under its own service account and reads its API keys from Secret Manager.
 
 ## Prerequisites
 
 - An Artifact Registry Docker repository named `vibriq`.
-- A Workload Identity Federation provider restricted to this GitHub repository. It issues short-lived credentials, so no service account key is stored in GitHub.
+- A Workload Identity Federation provider restricted to the GitHub repository.
 - A deployer service account that can push images, deploy to Cloud Run and act as the two runtime accounts.
 - A runtime service account for each service, with access only to the secrets it reads.
-- Secret Manager secrets `vibriq-upload-key` and `vibriq-dashboard-key`.
+- Secret Manager secrets `vibriq-upload-key` and `vibriq-dashboard-key`, with different values.
 
-To use it, replace the placeholders and copy the file to `.github/workflows/`.
+## Configuration
 
-## Persistence
+1. Replace the project ID, region, registry and identity provider placeholders in the workflow.
+2. Copy it to `.github/workflows/` and run it manually from the Actions tab.
 
-Cloud Run's filesystem is held in memory and is lost whenever an instance stops, so the default SQLite database suits a demonstration only. A lasting deployment needs Cloud SQL:
-
-- Add a PostgreSQL driver to `backend/pyproject.toml` and set `VIBRIQ_DATABASE_URL`. The backend uses no SQLite-specific queries, but it has not been tested on PostgreSQL.
-- Add a migration tool. The backend creates missing tables at startup and does not alter existing ones.
-
-Running more than one instance also needs a durable job queue in place of in-process background tasks, and a limit on waiting recordings that is shared between instances. At startup the backend marks unfinished results as failed, which is only correct when no other instance is working on them.
+The default SQLite database is temporary on Cloud Run. For persistent data, add a PostgreSQL driver to the backend and point `VIBRIQ_DATABASE_URL` at a Cloud SQL database. This option has not been tested.

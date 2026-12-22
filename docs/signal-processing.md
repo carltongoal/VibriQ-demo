@@ -1,8 +1,8 @@
 # Signal processing
 
-How the public backend turns a recording into a frequency, and what the result cannot tell you. The code is in [spectral.py](../backend/app/spectral.py) and [processing.py](../backend/app/processing.py).
+How the backend turns a recording into a frequency. The code is in [spectral.py](../backend/app/spectral.py) and [processing.py](../backend/app/processing.py).
 
-This is a demonstration that uses standard textbook methods and round-number limits. It does not describe the private application's methods.
+This demonstration uses standard textbook methods with round-number limits. VibriQ's proprietary methods are not included.
 
 ## Method
 
@@ -29,7 +29,7 @@ It is a common shortcut, but a phone at rest also measures gravity. With gravity
 
 Horizontal vibration, a⊥, is squared, which makes it very small and doubles its frequency. Analysing each axis separately avoids this. The tests show it with a 4 Hz horizontal tone, which the magnitude reports as 8 Hz.
 
-## Demonstration limits
+## Acceptance limits
 
 | Limit | Value |
 |---|---|
@@ -40,15 +40,4 @@ Horizontal vibration, a⊥, is squared, which makes it very small and doubles it
 | RMS timing jitter in the median segment | 5 ms |
 | Peak above background | At least 10 dB |
 
-All are settings in [config.py](../backend/app/config.py). They have been checked only against synthetic tones and white noise.
-
-## Limitations
-
-- **A small rate change is still accepted.** A drift within the 2% limit can shift the reported frequency by a similar proportion, which exceeds one frequency bin above about 6 Hz.
-- **A spectral peak is not a confirmed natural frequency.** Machinery, footfall and the resonance of whatever the phone rests on also produce peaks. Identifying a structural mode needs repeated measurements, several positions or a reference instrument.
-- **Only synthetic signals have been tested.** Real sensor noise is not white, so the 10 dB limit does not give a field false-acceptance rate.
-- **The peak-to-background ratio depends on how the phone is placed.** Vibration that falls between two axes is split across them.
-- **Resolution is 0.125 Hz.** At 5 Hz one bin is 2.5%. Smaller shifts cannot be resolved from one recording.
-- **Phone sensors may be too noisy** for the ambient vibration of a stiff building. No comparison with a reference accelerometer has been made.
-- **Vibration above the Nyquist frequency can alias into the band.** The app has no control over the phone's own filtering.
-- **Temperature and occupancy also shift natural frequencies.** VibriQ does not record or correct for either.
+All are settings in [config.py](../backend/app/config.py), chosen for this demonstration using synthetic signals. The README covers the [limitations](../README.md#limitations) of the results.

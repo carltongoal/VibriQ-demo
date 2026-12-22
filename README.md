@@ -1,16 +1,18 @@
 # VibriQ
 
-A full-stack technical demonstration: a Flutter app records vibration with a phone's accelerometer, a FastAPI backend estimates its dominant frequency, and a React dashboard tracks the results for each site.
+VibriQ is a full-stack prototype for vibration monitoring. A Flutter app records a structure's vibration with a phone's accelerometer, a FastAPI backend estimates the dominant frequency, and a React dashboard tracks the results for each site.
 
-A structure's natural frequencies depend on its stiffness and mass, so a lasting shift can point to a change in condition. That makes vibration a useful subject for an end-to-end system: unreliable sensors, numerical analysis, untrusted uploads and results that must not overstate what was measured.
-
-The signal processing here is a standard textbook method, and the scoring interface is generic. VibriQ's own analysis methods are private and are not described or included.
-
-The project is a prototype. It has been tested on synthetic signals only, and no result has been compared with a reference accelerometer.
+A structure's natural frequencies depend on its stiffness and mass, so a lasting shift can point to a change in its condition.
 
 | Dashboard, showing synthetic recordings | Mobile app |
 |---|---|
 | <img src="docs/images/dashboard.jpg" alt="Dashboard detail page with a peak frequency trend" width="620"> | <img src="docs/images/mobile.png" alt="Mobile app during a recording, rendered by a Flutter test" width="200"> |
+
+## Scope
+
+This repository is a deliberately scoped technical demonstration by Jake Sadan. It shows the complete path from sensor to dashboard: mobile capture, API design, numerical analysis, data storage, a web interface, containers and CI.
+
+VibriQ's proprietary functionality has been intentionally withheld. The signal processing published here is a standard textbook method, and the anomaly scoring interface is generic and has no model.
 
 ## Architecture
 
@@ -21,33 +23,33 @@ The project is a prototype. It has been tested on synthetic signals only, and no
 3. The analysis either produces a frequency or rejects the recording with a reason. The app polls for that outcome.
 4. SQLAlchemy stores the result, and the React dashboard displays it through a small Express server that holds the API key.
 
-| Folder | Contents | Status |
-|---|---|---|
-| [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy with SQLite | Tested |
-| [dashboard/](dashboard) | React, strict TypeScript, Vite, Tailwind, Recharts, Express | Tested |
-| [mobile/](mobile) | Flutter app and [build guide](mobile/README.md) | Tested with simulated sensor events, not yet on a phone |
-| [compose.yaml](compose.yaml) | Backend and dashboard containers | Tested |
-| [infra/cloud-run/](infra/cloud-run) | Cloud Run deployment with Workload Identity Federation | Example, inactive |
+| Folder | Contents |
+|---|---|
+| [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy with SQLite, optional PyTorch |
+| [dashboard/](dashboard) | React, strict TypeScript, Vite, Tailwind, Recharts, Express |
+| [mobile/](mobile) | Flutter app and [build guide](mobile/README.md) |
+| [infra/cloud-run/](infra/cloud-run) | Example Cloud Run deployment with Workload Identity Federation |
+| [docs/](docs) | [Signal processing](docs/signal-processing.md) and [development history](docs/development-history.md) |
 
 ## Engineering decisions
 
-**Sampling rate is measured, not assumed.** Phones treat the requested rate as a hint. Assuming 100 Hz when the phone delivers 50 Hz doubles every frequency, so the backend uses the sensor's own timestamps. It also checks that the rate stayed steady, because a recording made at 80 Hz and then 120 Hz averages a normal-looking 100 Hz but gives the wrong frequency.
+**Sampling rate is measured, not assumed.** Phones treat the requested rate as a hint. The backend works out the rate from the sensor's own timestamps and checks that it stayed steady, because an error in the rate shifts every frequency by the same proportion.
 
-**Each axis is analysed separately.** The magnitude of the acceleration vector is a common shortcut, but gravity dominates it, which hides horizontal vibration and doubles its frequency. The [method and its limits](docs/signal-processing.md) are documented.
+**Each axis is analysed separately.** The magnitude of the acceleration vector is a common shortcut, but gravity dominates it, which hides horizontal vibration and doubles its frequency. The [signal processing notes](docs/signal-processing.md) explain why.
 
-**Unusable recordings are rejected, not repaired.** Dropping bad samples shifts the estimated frequency without warning. Short, interrupted, unevenly sampled or noisy recordings are refused with a reason that both interfaces display.
+**Unusable recordings are rejected, not repaired.** Short, interrupted, unevenly sampled or noisy recordings are refused with a reason that both interfaces display.
 
 **Missing information stays visible.** A site is "unassessed" until an alert rule is configured, and a measurement without a model is "unscored". Neither is shown as healthy.
 
-**The upload and dashboard keys are separate.** Anyone can extract a key from a mobile app, so the app's key can upload but cannot read the dashboard. The backend does not start if the two are the same.
+**Keys have separate roles.** The mobile app's key can upload but cannot read the dashboard. The dashboard's key stays on the server and never reaches the browser.
 
-**Retries are safe.** The app sends a random id with each recording, so an upload repeated after a timeout is measured once, even if its processing record has since been removed to save space.
+**Retries are idempotent.** The app sends a random id with each recording, so an upload repeated after a timeout is measured once.
 
-**Uploads are treated as hostile.** The upload key can be extracted from the app, so the backend limits the compressed size, the decompressed size, the number of samples and the number of recordings waiting. Every value must be a finite number.
+**Uploads are bounded.** The backend limits the compressed size, the decompressed size, the number of samples and the number of recordings waiting.
 
-**Model loading is restricted.** The PyTorch scoring interface builds a model from installed Python code and loads its weights in PyTorch's weights-only mode, which accepts tensors and a short list of other types. This reduces the risk of a weights file running code but does not remove it, so weights must still come from a trusted source. A test confirms that a disallowed object is refused.
+**Model loading is restricted.** The PyTorch interface builds a model from installed Python code and loads its weights in weights-only mode, which accepts tensors and a short list of other types. Weights should still come from a trusted source.
 
-## Running it
+## Getting started
 
 Copy `.env.example` to `.env` and set both keys. The file includes a command that generates them.
 
@@ -96,22 +98,22 @@ The result should show a `peakFreqHz` of 3.5. Add `--amplitude 0` to send noise 
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-The backend tests compare the estimates with known signals and follow uploads through the real API and database. The model tests need `uv sync --extra ml` and are skipped without it. [CI](.github/workflows/ci.yml) runs every check, builds both images, sends a recording through the running containers and scans for secrets and known vulnerabilities.
+The backend tests compare estimates with known signals and follow uploads through the API and database. The model tests need `uv sync --extra ml` and are skipped without it.
+
+[CI](.github/workflows/ci.yml) runs these checks, builds both images, sends a recording through the running containers, and scans for secrets and known vulnerabilities.
 
 ## Limitations
 
-- **A spectral peak is not a confirmed natural frequency.** Machinery, footfall and the surface under the phone also produce peaks.
-- **Frequency resolution is 0.125 Hz**, which is 2.5% at 5 Hz.
-- **The dashboard has no user login.** Compose exposes it on localhost only, and the Cloud Run example relies on platform access control.
-- **There is no rate limiting per client.** A public deployment needs it at the network edge.
-- **SQLite and in-process background work limit the backend to one instance.** The [deployment notes](infra/cloud-run/README.md) cover what would need to change.
+- **Validation:** the system has been tested with synthetic signals and simulated sensor events, not on a physical phone or against a reference accelerometer. The Cloud Run example has not been deployed.
+- **Interpretation:** a spectral peak is not a confirmed natural frequency. Machinery, footfall and the surface under the phone also produce peaks, and temperature and occupancy can shift a real one.
+- **Resolution:** frequencies are resolved to 0.125 Hz, and a drift in sampling rate of up to 2% is accepted.
+- **Access:** the dashboard has no user login, there is no rate limiting per client, and a key in a mobile app can be extracted. A public deployment would need user sign-in and rate limiting.
+- **Scale:** SQLite and in-process background work limit the backend to one instance.
 
-The [signal processing notes](docs/signal-processing.md#limitations) cover the measurement limits in more detail.
+## Authorship
 
-## History and authorship
-
-I started this project in August 2025 as SpanSense and developed it into VibriQ that December. I used Cursor, an AI-assisted editor, during the original development. In December 2026 I prepared this public version, with assistance from Claude in reviewing, correcting, refactoring and testing the code. The [development history](docs/development-history.md) gives the dates.
+VibriQ was conceived, directed and developed by Jake Sadan. It began in August 2025 as SpanSense and became VibriQ that December. Cursor, an AI-assisted editor, was used during the original development, and Claude assisted with reviewing, correcting, refactoring and testing this public version. See the [development history](docs/development-history.md).
 
 ## Licence
 
-All rights reserved. The code is published for review only. See [LICENSE](LICENSE).
+Copyright © 2025-2026 Jake Sadan. All rights reserved. The code is published for review only. See [LICENSE](LICENSE).
