@@ -26,7 +26,7 @@ The project is a prototype. It has been tested on synthetic signals only, and no
 | [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy with SQLite | Tested |
 | [dashboard/](dashboard) | React, strict TypeScript, Vite, Tailwind, Recharts, Express | Tested |
 | [mobile/](mobile) | Flutter app and [build guide](mobile/README.md) | Tested with simulated sensor events, not yet on a phone |
-| [compose.yaml](compose.yaml) | Backend and dashboard containers | Tested locally, not yet in CI |
+| [compose.yaml](compose.yaml) | Backend and dashboard containers | Tested |
 | [infra/cloud-run/](infra/cloud-run) | Cloud Run deployment with Workload Identity Federation | Example, inactive |
 
 ## Engineering decisions
