@@ -24,7 +24,17 @@ The changes that matter are small, often a few per cent, and temperature, occupa
 | "No alert" is easily read as "safe" | States that a status describes the readings and not the structure's condition, and marks a site as unassessed when no rule was applied |
 | Connections on site are unreliable | Retries uploads without measuring a recording twice |
 
-The [signal processing notes](docs/signal-processing.md) explain the method and its limits.
+### Checking the estimates
+
+An evaluation runs the estimator on 1,500 synthetic recordings with known answers. It measures how close the frequencies are, and whether unusable recordings are refused for the right reason.
+
+| Synthetic recordings, 1 to 2 Hz | Accepted | Median error | Largest error |
+|---|---|---|---|
+| Clear signal, 0.05 m/s² | 100% | 0.08% | 0.18% |
+| Faint signal, 0.005 m/s² | 100% | 0.15% | 1.03% |
+| Near the noise limit, 0.002 m/s² | 2% | 0.13% | 0.22% |
+
+The noise is 0.01 m/s² on each axis. All 600 recordings with a fault, such as an interruption or a changing sampling rate, were refused for the right reason. CI repeats the evaluation on every change. The [signal processing notes](docs/signal-processing.md) explain the method and its limits.
 
 ## Scope
 
@@ -45,6 +55,7 @@ This repository contains a selected implementation of VibriQ's full-stack archit
 | [dashboard/](dashboard) | React, strict TypeScript, Vite, hand-built SVG charts, Express |
 | [mobile/](mobile) | Flutter app for Android and iOS, and its [build guide](mobile/README.md) |
 | [infra/cloud-run/](infra/cloud-run) | Example deployment to Cloud Run and Cloud SQL with Workload Identity Federation |
+| [AGENTS.md](AGENTS.md) | Rules and checks for coding agents, with a [skill](.claude/skills/evaluate-estimator/SKILL.md) for evaluating changes to the analysis |
 | [docs/](docs) | [Signal processing](docs/signal-processing.md) and [development history](docs/development-history.md) |
 
 ## Engineering decisions
@@ -114,7 +125,7 @@ There is no public registration. `python -m app.manage --help` lists the command
 
 | Component | Commands |
 |---|---|
-| Backend | `uv run ruff check .`, `uv run mypy`, `uv run pytest` |
+| Backend | `uv run ruff check .`, `uv run mypy`, `uv run pytest`, `uv run python -m scripts.evaluate_estimator` |
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 

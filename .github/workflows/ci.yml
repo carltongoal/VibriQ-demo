@@ -45,6 +45,7 @@ jobs:
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync mypy
       - run: uv run --no-sync pytest
+      - run: uv run --no-sync python -m scripts.evaluate_estimator
       - run: uvx bandit@1.9.4 --quiet --recursive app migrations scripts
       - name: Check the locked packages for known vulnerabilities
         run: |
