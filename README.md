@@ -1,12 +1,40 @@
 # VibriQ
 
-VibriQ is a full-stack system for vibration monitoring. A Flutter app records a structure's vibration with a phone's accelerometer, a FastAPI backend estimates the dominant frequency, and a React dashboard tracks the results for each site.
+VibriQ measures how structures vibrate, using the accelerometer in a phone. A Flutter app records the vibration, a FastAPI backend estimates the dominant frequency, and a React dashboard shows engineers how it changes over time.
 
-A structure's natural frequencies depend on its stiffness and mass, so a lasting shift can point to a change in its condition.
-
-<img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="100%">
+| Dashboard | Mobile app |
+|---|---|
+| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="520"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="231"> |
 
 *The dashboard set up for the Nancy Rothwell Building at the University of Manchester, with simulated readings.*
+
+## The engineering problem
+
+A structure's natural frequencies depend on its stiffness and mass. If a frequency drifts and stays there, one of the two has probably changed, so tracking it can prompt an inspection before anything is visible.
+
+The changes that matter are small, often a few per cent, and temperature, occupancy and wind cause changes of a similar size. One measurement therefore says little, and engineers need many comparable ones. Permanent sensors provide them but are costly to install. A phone is cheap and already on site, but it was not designed as a measuring instrument, and its errors can look like real changes in the structure.
+
+| Problem | How VibriQ addresses it |
+|---|---|
+| A phone does not sample at the rate requested, and an error in the rate shifts every frequency by the same proportion | Measures the rate from the sensor's own timestamps and checks that it stayed steady |
+| Gravity dominates the total acceleration, which hides horizontal vibration and doubles its frequency | Analyses each axis separately |
+| An 8-second window separates frequencies by 0.125 Hz, which is 8% of a 1.5 Hz building frequency | Interpolates the spectral peak, so that changes of a few per cent can be measured |
+| A wrong number is worse than no number | Rejects short, interrupted, uneven or noisy recordings and gives the reason |
+| Engineers need to check a result before they rely on it | Shows the measured rate, duration and signal-to-noise ratio of each reading, next to the baseline and 7-day mean |
+| "No alert" is easily read as "safe" | States that a status describes the readings and not the structure's condition, and marks a site as unassessed when no rule was applied |
+| Connections on site are unreliable | Retries uploads without measuring a recording twice |
+
+### Checking the estimates
+
+An evaluation runs the estimator on 1,500 synthetic recordings with known answers. It measures how close the frequencies are, and whether unusable recordings are refused for the right reason.
+
+| Synthetic recordings, 1 to 2 Hz | Accepted | Median error | Largest error |
+|---|---|---|---|
+| Clear signal, 0.05 m/s² | 100% | 0.08% | 0.18% |
+| Faint signal, 0.005 m/s² | 100% | 0.15% | 1.03% |
+| Near the noise limit, 0.002 m/s² | 2% | 0.13% | 0.22% |
+
+The noise is 0.01 m/s² on each axis. All 600 recordings with a fault, such as an interruption or a changing sampling rate, were refused for the right reason. CI repeats the evaluation on every change. The [signal processing notes](docs/signal-processing.md) explain the method and its limits.
 
 ## Scope
 
@@ -27,9 +55,8 @@ This repository contains a selected implementation of VibriQ's full-stack archit
 | [dashboard/](dashboard) | React, strict TypeScript, Vite, hand-built SVG charts, Express |
 | [mobile/](mobile) | Flutter app for Android and iOS, and its [build guide](mobile/README.md) |
 | [infra/cloud-run/](infra/cloud-run) | Example deployment to Cloud Run and Cloud SQL with Workload Identity Federation |
+| [AGENTS.md](AGENTS.md) | Rules and checks for coding agents, with a [skill](.claude/skills/evaluate-estimator/SKILL.md) for evaluating changes to the analysis |
 | [docs/](docs) | [Signal processing](docs/signal-processing.md) and [development history](docs/development-history.md) |
-
-<img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="420">
 
 ## Engineering decisions
 
@@ -38,12 +65,6 @@ This repository contains a selected implementation of VibriQ's full-stack archit
 **Each client stores its session in the safest place it has.** The app keeps its token in the Android Keystore or iOS Keychain. The browser gets a cookie that scripts cannot read, with a separate CSRF token for requests that change something. Neither client contains a key.
 
 **Permissions belong to sites.** Users see only the sites they are members of, and only operators can upload. A site that a user cannot see gives the same response as one that does not exist.
-
-**Sampling rate is measured, not assumed.** Phones treat the requested rate as a hint. The backend works out the rate from the sensor's own timestamps and checks that it stayed steady, because an error in the rate shifts every frequency by the same proportion.
-
-**Each axis is analysed separately.** The magnitude of the acceleration vector is a common shortcut, but gravity dominates it, which hides horizontal vibration and doubles its frequency. The [signal processing notes](docs/signal-processing.md) explain why.
-
-**Unusable recordings are rejected, not repaired.** Short, interrupted, unevenly sampled or noisy recordings are refused with a reason that both interfaces display.
 
 **Retries are idempotent.** The app sends a random id with each recording, so an upload repeated after a timeout is measured once. A unique constraint enforces this even when two copies arrive together.
 
@@ -104,7 +125,7 @@ There is no public registration. `python -m app.manage --help` lists the command
 
 | Component | Commands |
 |---|---|
-| Backend | `uv run ruff check .`, `uv run mypy`, `uv run pytest` |
+| Backend | `uv run ruff check .`, `uv run mypy`, `uv run pytest`, `uv run python -m scripts.evaluate_estimator` |
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
