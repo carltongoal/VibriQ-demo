@@ -1,11 +1,14 @@
 [project]
 name = "vibriq-backend"
 version = "1.0.0"
-description = "Ingestion, spectral analysis and storage API for VibriQ recordings"
+description = "Authentication, ingestion, spectral analysis and storage API for VibriQ"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.18",
+    "argon2-cffi>=25.1",
     "fastapi>=0.168",
     "numpy>=2.5",
+    "psycopg[binary]>=3.3",
     "pydantic-settings>=2.16",
     "python-multipart>=0.0.37",
     "scipy>=1.18",
@@ -47,7 +50,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "PT", "C4", "DT
 
 [tool.mypy]
 strict = true
-files = ["app", "scripts", "tests"]
+files = ["app", "migrations", "scripts", "tests"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]

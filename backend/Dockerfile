@@ -6,8 +6,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_PREFERENCE=only-managed
 # The application never uses pip, so it is left out of the final image.
 RUN uv python install \
-    && rm -rf /python/*/lib/python3.13/site-packages/pip* /python/*/lib/python3.13/ensurepip \
-    && mkdir /data
+    && rm -rf /python/*/lib/python3.13/site-packages/pip* /python/*/lib/python3.13/ensurepip
 WORKDIR /srv
 COPY pyproject.toml uv.lock ./
 # Set to "--extra ml" to include CPU-only PyTorch.
@@ -19,12 +18,12 @@ FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872
 WORKDIR /srv
 COPY --from=build /python /python
 COPY --from=build /srv/.venv ./.venv
-COPY --from=build --chown=65532:65532 /data /data
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 ENV PATH="/srv/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    VIBRIQ_DATABASE_URL=sqlite:////data/vibriq.db
+    PYTHONUNBUFFERED=1
 USER 65532
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s \

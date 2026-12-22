@@ -112,7 +112,24 @@ def find_peak(freqs: FloatArray, psd: FloatArray, low_hz: float, high_hz: float)
     k = band[np.argmax(psd[band])]
     background = float(np.median(psd[band[np.abs(band - k) > 2]]))
     snr_db = 10.0 * np.log10(psd[k] / background) if background > 0 else 0.0
-    return Peak(float(freqs[k]), float(psd[k]), float(snr_db), bool(k in (band[0], band[-1])))
+    at_band_edge = bool(k in (band[0], band[-1]))
+    offset = 0.0 if at_band_edge else _peak_offset(psd[k - 1 : k + 2])
+    frequency = freqs[k] + offset * (freqs[1] - freqs[0])
+    return Peak(float(frequency), float(psd[k]), float(snr_db), at_band_edge)
+
+
+def _peak_offset(around: FloatArray) -> float:
+    """Return where the peak lies between bins, as a fraction of a bin from the middle one.
+
+    Fits a parabola to the logarithm of the three bins around the maximum. A Hann main lobe is
+    close to a parabola on that scale, so this resolves changes much smaller than one bin,
+    which at the default 0.125 Hz is 8% of a 1.5 Hz building frequency.
+    """
+    if np.any(around <= 0):
+        return 0.0
+    left, middle, right = np.log(around)
+    curvature = left - 2 * middle + right
+    return float(0.5 * (left - right) / curvature) if curvature < 0 else 0.0
 
 
 def dominant_peak(
