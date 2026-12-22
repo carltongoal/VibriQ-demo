@@ -12,6 +12,25 @@ HORIZONTAL = (1.0, 0.0, 0.0)
 VERTICAL = (0.0, 0.0, 1.0)
 
 
+def mixture(
+    t: FloatArray,
+    tones: list[tuple[float, float, tuple[float, float, float]]],
+    noise: float | tuple[float, float, float] = 0.01,
+    seed: int = 0,
+) -> FloatArray:
+    """An (n, 4) recording of a phone lying flat: gravity on z, plus tones and white noise.
+
+    Each tone is (frequency, amplitude, direction). Noise is a standard deviation, for all axes
+    or for each one.
+    """
+    motion = np.zeros((len(t), 3))
+    for freq, amplitude, direction in tones:
+        motion += np.outer(amplitude * np.sin(2 * np.pi * freq * t), direction)
+    motion[:, 2] += GRAVITY
+    motion += np.random.default_rng(seed).normal(0, noise, motion.shape)
+    return np.column_stack([t, motion])
+
+
 def recording(
     freq: float,
     *,
@@ -23,13 +42,10 @@ def recording(
     t: FloatArray | None = None,
     seed: int = 0,
 ) -> FloatArray:
-    """An (n, 4) recording of a phone lying flat: gravity on z plus a tone along direction."""
+    """A recording of one tone."""
     if t is None:
         t = np.arange(int(rate * seconds)) / rate
-    motion = np.outer(amplitude * np.sin(2 * np.pi * freq * t), direction)
-    motion[:, 2] += GRAVITY
-    motion += np.random.default_rng(seed).normal(0, noise, motion.shape)
-    return np.column_stack([t, motion])
+    return mixture(t, [(freq, amplitude, direction)], noise, seed)
 
 
 def as_dicts(samples: FloatArray) -> list[dict[str, float]]:

@@ -7,20 +7,20 @@ from app.spectral import (
     Consistency,
     FloatArray,
     Peak,
-    dominant_peak,
+    clearest_peak,
     find_peak,
     measure_consistency,
     measure_sampling,
     welch_psd,
 )
-from tests.signals import HORIZONTAL, VERTICAL, recording
+from tests.signals import HORIZONTAL, VERTICAL, mixture, recording
 
 SEGMENT_S = 8.0
 
 
 def estimate(samples: FloatArray) -> Peak:
     rate = measure_sampling(samples[:, 0]).rate_hz
-    return dominant_peak(samples[:, 1:], rate, SEGMENT_S, 0.75, 25)
+    return clearest_peak(samples[:, 1:], rate, SEGMENT_S, 0.75, 25)
 
 
 @pytest.mark.parametrize("rate", [50, 60, 100, 200])
@@ -61,7 +61,24 @@ def test_psd_integrates_to_signal_variance() -> None:
 def test_vibration_is_found_in_any_direction(direction: tuple[float, float, float]) -> None:
     peak = estimate(recording(4.0, direction=direction))
     assert peak.frequency_hz == pytest.approx(4.0, abs=0.005)
-    assert peak.snr_db > 20
+    assert peak.peak_to_background_db > 20
+
+
+def test_the_clearest_peak_is_reported_even_if_another_axis_vibrates_more() -> None:
+    t = np.arange(3000) / 100.0
+    tones = [(3.0, 0.02, HORIZONTAL), (7.0, 0.05, (0.0, 1.0, 0.0))]
+    assert estimate(mixture(t, tones, noise=0.01)).frequency_hz == pytest.approx(7.0, abs=0.01)
+
+    noisy_y = mixture(t, tones, noise=(0.002, 0.05, 0.01))
+    peak = estimate(noisy_y)
+    assert peak.frequency_hz == pytest.approx(3.0, abs=0.01)
+    _, psd = welch_psd(noisy_y[:, 1:], 100, SEGMENT_S)
+    assert psd[:, 1].max() > 2 * peak.density  # y holds the larger vibration
+
+
+def test_vibration_above_the_nyquist_frequency_is_reported_as_its_alias() -> None:
+    """A limit of sampling: 97 Hz and 3 Hz give the same samples at 100 Hz."""
+    assert estimate(recording(97.0)).frequency_hz == pytest.approx(3.0, abs=0.01)
 
 
 def test_magnitude_would_double_a_horizontal_frequency() -> None:
@@ -73,17 +90,17 @@ def test_magnitude_would_double_a_horizontal_frequency() -> None:
     assert estimate(samples).frequency_hz == pytest.approx(4.0, abs=0.005)
 
 
-def test_snr_is_a_power_ratio() -> None:
+def test_peak_to_background_is_a_power_ratio() -> None:
     f = np.arange(0, 30, 0.125)
     p = np.ones_like(f)
     p[80] = 100.0
-    assert find_peak(f, p, 0.75, 25).snr_db == pytest.approx(20.0)
+    assert find_peak(f, p, 0.75, 25).peak_to_background_db == pytest.approx(20.0)
 
 
-def test_snr_rises_6_db_when_amplitude_doubles() -> None:
+def test_peak_to_background_rises_6_db_when_amplitude_doubles() -> None:
     quiet = estimate(recording(5.0, amplitude=0.05))
     loud = estimate(recording(5.0, amplitude=0.10))
-    assert loud.snr_db - quiet.snr_db == pytest.approx(6.0, abs=0.5)
+    assert loud.peak_to_background_db - quiet.peak_to_background_db == pytest.approx(6.0, abs=0.5)
 
 
 def test_peak_outside_band_is_marked() -> None:
