@@ -6,7 +6,7 @@ A structure's natural frequencies depend on its stiffness and mass, so a lasting
 
 | Dashboard | Mobile app |
 |---|---|
-| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard showing the peak frequency trend for a building" width="650"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app during a recording" width="120"> |
+| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard showing the peak frequency trend for an example site" width="650"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app during a recording" width="120"> |
 
 ## Scope
 
@@ -26,7 +26,7 @@ VibriQ's proprietary functionality has been intentionally withheld. The signal p
 | Folder | Contents |
 |---|---|
 | [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy with SQLite, optional PyTorch |
-| [dashboard/](dashboard) | React, strict TypeScript, Vite, Tailwind, Recharts, Express |
+| [dashboard/](dashboard) | React, strict TypeScript, Vite, hand-built SVG charts, Express |
 | [mobile/](mobile) | Flutter app and [build guide](mobile/README.md) |
 | [infra/cloud-run/](infra/cloud-run) | Example Cloud Run deployment with Workload Identity Federation |
 | [docs/](docs) | [Signal processing](docs/signal-processing.md) and [development history](docs/development-history.md) |

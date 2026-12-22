@@ -1,0 +1,176 @@
+@import '@fontsource-variable/ibm-plex-sans';
+
+:root {
+  --surface: #faf9f6;
+  --surface-raised: #fff;
+  --surface-sunken: #f1efe9;
+  --surface-selected: #e8eef5;
+  --surface-alert: #fbeee7;
+
+  --ink: #23272b;
+  --ink-soft: #565d63;
+  --ink-faint: #666d72;
+  --ink-disabled: #a5a49e;
+
+  --line: #e2e0da;
+  --line-strong: #c4c3bd;
+
+  /* Blue is for data and controls. Rust is only for alerts and failures. */
+  --accent: #1d5fa8;
+  --alert: #b5471b;
+  --alert-ink: #7a2f10;
+
+  --gutter: 32px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--surface);
+  font:
+    14px/1.45 'IBM Plex Sans Variable',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1 {
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+strong {
+  font-weight: 600;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+svg {
+  display: block;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.link {
+  color: var(--accent);
+  font-weight: 500;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.quiet {
+  max-width: 65ch;
+  color: var(--ink-soft);
+}
+
+.unit {
+  color: var(--ink-faint);
+  font-size: 0.55em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.value {
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+.glyph-warning,
+.glyph-failed {
+  color: var(--alert);
+}
+
+.glyph-none {
+  color: var(--ink-faint);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.status-warning {
+  color: var(--alert);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
