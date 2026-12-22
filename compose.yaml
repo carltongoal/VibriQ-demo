@@ -1,0 +1,40 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      VIBRIQ_UPLOAD_KEY: ${VIBRIQ_UPLOAD_KEY:?copy .env.example to .env and set the keys}
+      VIBRIQ_DASHBOARD_KEY: ${VIBRIQ_DASHBOARD_KEY:?copy .env.example to .env and set the keys}
+      # A name without a value is passed through only when it is set.
+      VIBRIQ_FREQUENCY_ALERT_RATIO:
+      VIBRIQ_ANOMALY_THRESHOLD:
+    ports:
+      # Localhost only. To record from a phone on the same network, use "8000:8000".
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - backend-data:/data
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    restart: unless-stopped
+
+  dashboard:
+    build: ./dashboard
+    environment:
+      BACKEND_URL: http://backend:8000
+      VIBRIQ_DASHBOARD_KEY: ${VIBRIQ_DASHBOARD_KEY:?copy .env.example to .env and set the keys}
+    ports:
+      # The dashboard has no login, so it is not exposed beyond this machine.
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    restart: unless-stopped
+
+volumes:
+  backend-data:
