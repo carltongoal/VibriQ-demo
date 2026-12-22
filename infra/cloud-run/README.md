@@ -24,4 +24,4 @@ GitHub authenticates through Workload Identity Federation, which issues short-li
 1. Replace the project ID, region, registry and identity provider placeholders in the workflow.
 2. Copy it to `.github/workflows/` and run it manually from the Actions tab.
 
-The default SQLite database is temporary on Cloud Run. For persistent data, add a PostgreSQL driver to the backend and point `VIBRIQ_DATABASE_URL` at a Cloud SQL database. This option has not been tested.
+The default SQLite database is temporary on Cloud Run. For persistent data, add a PostgreSQL driver such as `psycopg` to the backend and point `VIBRIQ_DATABASE_URL` at a Cloud SQL for PostgreSQL database. The backend's API tests pass on PostgreSQL 16.
