@@ -1,57 +1,51 @@
 import type { ReactNode } from 'react';
 import { Sparkline } from '../chart/Sparkline';
 import { deviationText, formatHz, formatShort, STATUS } from '../format';
-import type { Structure } from './SampleDrawing';
-import { SampleDrawing } from './SampleDrawing';
 import type { DashboardData } from '../types';
 import { Recordings } from './Recordings';
 import { SiteStatus } from './Status';
 
 interface FleetViewProps {
   data: DashboardData;
-  drawings: Record<string, Structure>;
   onOpen: (id: string) => void;
   titleBlock: ReactNode;
 }
 
-export function FleetView({ data, drawings, onOpen, titleBlock }: FleetViewProps) {
-  const { bridges, results } = data;
+export function FleetView({ data, onOpen, titleBlock }: FleetViewProps) {
+  const { sites, results } = data;
   return (
     <main className="sheet">
       <div className="work">
         <header>
           <h1>Fleet</h1>
           <p className="identity">
-            {bridges.length} monitored {bridges.length === 1 ? 'site' : 'sites'}
+            {sites.length} monitored {sites.length === 1 ? 'site' : 'sites'}
           </p>
         </header>
         <ul className="schedule">
-          {bridges.map((bridge) => {
-            const trips = data.trips[bridge.id] ?? [];
-            const alerts = data.alerts[bridge.id] ?? [];
-            const latest = trips.at(-1);
-            const drawing = drawings[bridge.id];
+          {sites.map((site) => {
+            const measurements = data.measurements[site.id] ?? [];
+            const alerts = data.alerts[site.id] ?? [];
+            const latest = measurements.at(-1);
             return (
-              <li key={bridge.id}>
+              <li key={site.id}>
                 <button
                   type="button"
-                  className={drawing ? 'with-drawing' : undefined}
                   onClick={() => {
-                    onOpen(bridge.id);
+                    onOpen(site.id);
                   }}
                 >
-                  {drawing && <SampleDrawing structure={drawing} />}
                   <span className="schedule-site">
-                    <strong>{bridge.name}</strong>
-                    <span>{bridge.location}</span>
-                    <SiteStatus status={bridge.status} />
+                    <strong>{site.name}</strong>
+                    <span>{site.location}</span>
+                    <SiteStatus status={site.status} />
                   </span>
                   <Sparkline
-                    trips={trips}
+                    measurements={measurements}
                     field="peakFreqHz"
                     height={64}
-                    baseline={bridge.baselineFreqHz}
-                    alertTimes={new Set(alerts.map((alert) => alert.timestamp))}
+                    baseline={site.baselineFreqHz}
+                    alertIds={new Set(alerts.map((alert) => alert.measurementId))}
                   />
                   <span className="schedule-values">
                     <span className="value">
@@ -64,15 +58,15 @@ export function FleetView({ data, drawings, onOpen, titleBlock }: FleetViewProps
                       )}
                     </span>
                     <span>
-                      {bridge.baselineFreqHz === null
+                      {site.baselineFreqHz === null
                         ? 'Baseline not set'
-                        : `Baseline ${formatHz(bridge.baselineFreqHz)} Hz`}
+                        : `Baseline ${formatHz(site.baselineFreqHz)} Hz`}
                     </span>
-                    {latest && bridge.baselineFreqHz !== null && (
-                      <span>{deviationText(latest, bridge.baselineFreqHz)}</span>
+                    {latest && site.baselineFreqHz !== null && (
+                      <span>{deviationText(latest, site.baselineFreqHz)}</span>
                     )}
                     <span>
-                      {bridge.lastUpdate ? formatShort(bridge.lastUpdate) : 'No recordings yet'}
+                      {site.lastUpdate ? formatShort(site.lastUpdate) : 'No recordings yet'}
                     </span>
                   </span>
                 </button>
@@ -82,7 +76,7 @@ export function FleetView({ data, drawings, onOpen, titleBlock }: FleetViewProps
         </ul>
         <section aria-labelledby="recordings">
           <h2 id="recordings">Recent recordings</h2>
-          <Recordings results={results} siteNames={new Map(bridges.map((b) => [b.id, b.name]))} />
+          <Recordings results={results} siteNames={new Map(sites.map((b) => [b.id, b.name]))} />
         </section>
       </div>
       <aside className="notes">

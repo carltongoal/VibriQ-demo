@@ -1,4 +1,4 @@
-import type { Bridge, BridgeStatus, TripData } from './types';
+import type { Site, SiteStatusName, Measurement } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -23,11 +23,15 @@ export function formatSigned(value: number, digits: number): string {
   return `${value > 0 ? '+' : '−'}${size}`;
 }
 
-export function deviationText(trip: TripData, baseline: number | null): string {
+/** A frequency relative to the baseline, such as "+1.2%". */
+export const formatChange = (hz: number, baseline: number) =>
+  `${formatSigned((hz / baseline - 1) * 100, 1)}%`;
+
+export function deviationText(measurement: Measurement, baseline: number | null): string {
   if (baseline === null) return 'No baseline set';
-  const hz = trip.peakFreqHz - baseline;
+  const hz = measurement.peakFreqHz - baseline;
   if (Number(hz.toFixed(3)) === 0) return 'At baseline';
-  return `${formatSigned(hz, 3)} Hz (${formatSigned((hz / baseline) * 100, 1)}%)`;
+  return `${formatSigned(hz, 3)} Hz (${formatChange(measurement.peakFreqHz, baseline)})`;
 }
 
 /** "frequency_deviation" becomes "Frequency deviation". */
@@ -38,16 +42,16 @@ export function alertTitle(type: string): string {
 }
 
 /** What each status says about the latest reading. None of them describes a structure's safety. */
-export const STATUS: Record<BridgeStatus, { label: string; meaning: string }> = {
+export const STATUS: Record<SiteStatusName, { label: string; meaning: string }> = {
   OK: { label: 'OK', meaning: 'Latest reading triggered no alert rule' },
   WARNING: { label: 'Warning', meaning: 'Latest reading triggered an alert rule' },
   UNASSESSED: { label: 'Unassessed', meaning: 'No alert rule has been applied' },
 };
 
-export function noAlertsText(bridge: Bridge, readings: number): string {
+export function noAlertsText(site: Site, readings: number): string {
   if (readings === 0) return 'Alerts need at least one reading.';
   const reason =
-    bridge.status === 'UNASSESSED'
+    site.status === 'UNASSESSED'
       ? 'No alert rule has been applied to the latest reading.'
       : 'No reading has triggered an alert rule.';
   return `${reason} This does not assess the structure’s condition.`;

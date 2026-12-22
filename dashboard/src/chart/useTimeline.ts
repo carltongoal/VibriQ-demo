@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import type { TripData } from '../types';
+import type { Measurement } from '../types';
 import { DAY, HOUR, timeOf } from './scales';
 import type { Domain } from './scales';
 
@@ -20,9 +20,9 @@ interface Drag {
   from: Domain;
 }
 
-function fullDomain(trips: TripData[]): Domain {
-  const first = trips[0];
-  const last = trips.at(-1);
+function fullDomain(measurements: Measurement[]): Domain {
+  const first = measurements[0];
+  const last = measurements.at(-1);
   if (!first || !last) return [0, DAY];
   const span = timeOf(last) - timeOf(first);
   const pad = span > 0 ? span * 0.02 : 12 * HOUR;
@@ -52,7 +52,7 @@ const localX = (event: PointerEvent) =>
  * knows nothing about appearance.
  */
 export function useTimeline(
-  trips: TripData[],
+  measurements: Measurement[],
   width: number,
   margin: { left: number; right: number },
 ) {
@@ -71,7 +71,7 @@ export function useTimeline(
     [],
   );
 
-  const full = fullDomain(trips);
+  const full = fullDomain(measurements);
   const domain = animated ?? resolve(view, full);
   const span = domain[1] - domain[0];
   const plotWidth = Math.max(width - margin.left - margin.right, 1);
@@ -83,8 +83,10 @@ export function useTimeline(
   const timeAt = (px: number, [start, end]: Domain) =>
     start + ((px - margin.left) / plotWidth) * (end - start);
 
-  const visible = trips.filter((trip) => timeOf(trip) >= domain[0] && timeOf(trip) <= domain[1]);
-  const find = (id: string | null) => trips.find((trip) => trip.id === id);
+  const visible = measurements.filter(
+    (measurement) => timeOf(measurement) >= domain[0] && timeOf(measurement) <= domain[1],
+  );
+  const find = (id: string | null) => measurements.find((measurement) => measurement.id === id);
   const selected = find(selectedId);
 
   const show = (next: View, animate = false) => {
@@ -125,16 +127,17 @@ export function useTimeline(
 
   const select = (id: string | null) => {
     setSelectedId(id);
-    const trip = find(id);
-    if (!trip) return;
-    const time = timeOf(trip);
+    const measurement = find(id);
+    if (!measurement) return;
+    const time = timeOf(measurement);
     if (time < domain[0] || time > domain[1]) showCustom([time - span / 2, time + span / 2]);
   };
 
   const nearest = (px: number) => {
-    let best: TripData | undefined;
-    for (const trip of visible) {
-      if (!best || Math.abs(x(timeOf(trip)) - px) < Math.abs(x(timeOf(best)) - px)) best = trip;
+    let best: Measurement | undefined;
+    for (const measurement of visible) {
+      if (!best || Math.abs(x(timeOf(measurement)) - px) < Math.abs(x(timeOf(best)) - px))
+        best = measurement;
     }
     return best;
   };
@@ -211,10 +214,10 @@ export function useTimeline(
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const last = trips.length - 1;
-    const index = selected ? trips.indexOf(selected) : last;
+    const last = measurements.length - 1;
+    const index = selected ? measurements.indexOf(selected) : last;
     const move = (to: number) => {
-      select(trips[Math.min(Math.max(to, 0), last)]?.id ?? null);
+      select(measurements[Math.min(Math.max(to, 0), last)]?.id ?? null);
     };
     switch (event.key) {
       case 'ArrowLeft':

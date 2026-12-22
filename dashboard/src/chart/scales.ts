@@ -1,4 +1,4 @@
-import type { TripData } from '../types';
+import type { Measurement } from '../types';
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -38,7 +38,7 @@ export function timeTicks([start, end]: Domain, width: number, minGap = 74) {
   return { ticks, step };
 }
 
-const HZ_STEPS = [0.05, 0.125, 0.25, 0.5, 1, 2, 5];
+const HZ_STEPS = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5];
 const MAX_INTERVALS = 7;
 
 export interface FrequencyScale {
@@ -50,16 +50,18 @@ export interface FrequencyScale {
 
 /**
  * Covers every reading and the baseline, so zooming in time never rescales it. The range is at
- * least 0.625 Hz, which keeps the measurement's own resolution from looking like a large change.
+ * least 0.05 Hz, which keeps the scatter of the measurement from looking like a large change.
  */
-export function frequencyScale(trips: TripData[], baseline: number | null): FrequencyScale {
-  const values = trips.map((trip) => trip.peakFreqHz);
+export function frequencyScale(
+  measurements: Measurement[],
+  baseline: number | null,
+): FrequencyScale {
+  const values = measurements.map((measurement) => measurement.peakFreqHz);
   if (baseline !== null) values.push(baseline);
   const low = Math.min(...values);
   const high = Math.max(...values);
   const step =
-    HZ_STEPS.find((s) => s >= 0.125 && (high - low) / s <= MAX_INTERVALS - 2) ??
-    Math.ceil((high - low) / 5);
+    HZ_STEPS.find((s) => (high - low) / s <= MAX_INTERVALS - 2) ?? Math.ceil((high - low) / 5);
 
   let first = Math.floor(low / step + 0.25) - 1;
   let last = Math.ceil(high / step - 0.25) + 1;
@@ -78,11 +80,11 @@ export function frequencyScale(trips: TripData[], baseline: number | null): Freq
   };
 }
 
-/** Counts readings in bands one step wide, centred on the gridlines. */
-export function countByBand(trips: TripData[], step: number): Map<number, number> {
+/** Counts readings in bands of equal width. With half a gridline step, some align with the grid. */
+export function countByBand(measurements: Measurement[], width: number): Map<number, number> {
   const counts = new Map<number, number>();
-  for (const trip of trips) {
-    const centre = Math.round(trip.peakFreqHz / step) * step;
+  for (const measurement of measurements) {
+    const centre = Math.round(measurement.peakFreqHz / width) * width;
     counts.set(centre, (counts.get(centre) ?? 0) + 1);
   }
   return counts;
@@ -99,15 +101,36 @@ export function niceMax(values: number[]): number {
 const MAX_GAP = 3 * DAY;
 
 /** Groups consecutive readings, starting a new group where none arrived for three days. */
-export function continuousRuns(trips: TripData[]): TripData[][] {
-  const runs: TripData[][] = [];
+export function continuousRuns(measurements: Measurement[]): Measurement[][] {
+  const runs: Measurement[][] = [];
   let previous = -Infinity;
-  for (const trip of trips) {
-    const time = timeOf(trip);
+  for (const measurement of measurements) {
+    const time = timeOf(measurement);
     const run = runs.at(-1);
-    if (run && time - previous <= MAX_GAP) run.push(trip);
-    else runs.push([trip]);
+    if (run && time - previous <= MAX_GAP) run.push(measurement);
+    else runs.push([measurement]);
     previous = time;
   }
   return runs;
+}
+
+export function meanSince(measurements: Measurement[], start: number, end = Infinity) {
+  const values = measurements
+    .filter((measurement) => timeOf(measurement) >= start && timeOf(measurement) <= end)
+    .map((measurement) => measurement.peakFreqHz);
+  return values.length > 0 ? values.reduce((sum, hz) => sum + hz, 0) / values.length : null;
+}
+
+/** The mean, sample standard deviation and range, or null for fewer than two readings. */
+export function summarise(measurements: Measurement[]) {
+  const values = measurements.map((measurement) => measurement.peakFreqHz);
+  if (values.length < 2) return null;
+  const mean = values.reduce((sum, hz) => sum + hz, 0) / values.length;
+  const variance = values.reduce((sum, hz) => sum + (hz - mean) ** 2, 0) / (values.length - 1);
+  return {
+    mean,
+    deviation: Math.sqrt(variance),
+    low: Math.min(...values),
+    high: Math.max(...values),
+  };
 }
