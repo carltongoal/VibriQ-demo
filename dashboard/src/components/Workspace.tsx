@@ -10,19 +10,21 @@ import type { Connection } from './TitleBlock';
 interface WorkspaceProps {
   data: DashboardData | null;
   error: string | null;
-  /** Null while viewing sample data, which needs no account. */
+  /** Null while viewing the demo, which needs no account. */
   account: { email: string; signOut: () => Promise<void> } | null;
-  onToggleSample: () => void;
+  onToggleDemo: () => void;
 }
 
 /** The header, the fleet page and the site pages. */
-export function Workspace({ data, error, account, onToggleSample }: WorkspaceProps) {
-  const [siteId, setSiteId] = useState<string | null>(null);
+export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps) {
+  const [siteId, setSiteId] = useState<string | null>(
+    account ? null : (data?.sites[0]?.id ?? null),
+  );
   const [signOutFailed, setSignOutFailed] = useState(false);
   const site = data?.sites.find((candidate) => candidate.id === siteId);
 
   let connection: Connection = 'connecting';
-  if (!account) connection = 'sample';
+  if (!account) connection = 'demo';
   else if (error !== null) connection = 'disconnected';
   else if (data) connection = 'connected';
 
@@ -37,7 +39,7 @@ export function Workspace({ data, error, account, onToggleSample }: WorkspacePro
       lastRecording={site ? site.lastUpdate : (data?.results[0]?.timestamp ?? null)}
       connection={connection}
       system={error === null ? (data?.systemStatus ?? null) : null}
-      onToggleSample={onToggleSample}
+      onToggleDemo={onToggleDemo}
     />
   );
 
@@ -93,7 +95,7 @@ export function Workspace({ data, error, account, onToggleSample }: WorkspacePro
         </nav>
         <p className="bar-status">
           <StatusGlyph kind={CONNECTION[connection].glyph} />
-          API {CONNECTION[connection].label.toLowerCase()}
+          {account ? `API ${CONNECTION[connection].label.toLowerCase()}` : 'Demo'}
         </p>
         {account && (
           <p className="account">
@@ -113,11 +115,6 @@ export function Workspace({ data, error, account, onToggleSample }: WorkspacePro
         )}
       </header>
 
-      {!account && (
-        <p className="notice notice-sample" role="status">
-          <strong>Sample data.</strong> Simulated values, not measurements of these structures.
-        </p>
-      )}
       {signOutFailed && (
         <p className="notice notice-error" role="alert">
           <strong>You are still signed in.</strong> The server could not be reached to sign you out.

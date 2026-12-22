@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { SignIn } from './components/SignIn';
 import { Workspace } from './components/Workspace';
-import { createSampleData } from './services/sampleData';
+import { createDemoData } from './services/demoData';
 import { useDashboardData } from './services/useDashboardData';
 import { useSession } from './services/useSession';
 import type { Session } from './types';
@@ -10,40 +10,40 @@ interface LiveWorkspaceProps {
   session: Session;
   onSignOut: (session: Session) => Promise<void>;
   onSessionEnded: () => void;
-  onViewSample: () => void;
+  onViewDemo: () => void;
 }
 
-function LiveWorkspace({ session, onSignOut, onSessionEnded, onViewSample }: LiveWorkspaceProps) {
+function LiveWorkspace({ session, onSignOut, onSessionEnded, onViewDemo }: LiveWorkspaceProps) {
   const { data, error } = useDashboardData(onSessionEnded);
   return (
     <Workspace
       data={data}
       error={error}
       account={{ email: session.user.email, signOut: () => onSignOut(session) }}
-      onToggleSample={onViewSample}
+      onToggleDemo={onViewDemo}
     />
   );
 }
 
 export default function App() {
   const { state, signIn, signOut, expire } = useSession();
-  const [showSample, setShowSample] = useState(false);
-  const sample = useMemo(() => (showSample ? createSampleData() : null), [showSample]);
+  const [showDemo, setShowDemo] = useState(false);
+  const demo = useMemo(() => (showDemo ? createDemoData() : null), [showDemo]);
 
-  if (sample) {
+  if (demo) {
     return (
       <Workspace
-        data={sample}
+        data={demo}
         error={null}
         account={null}
-        onToggleSample={() => {
-          setShowSample(false);
+        onToggleDemo={() => {
+          setShowDemo(false);
         }}
       />
     );
   }
-  const viewSample = () => {
-    setShowSample(true);
+  const viewDemo = () => {
+    setShowDemo(true);
   };
   if (state.status === 'signed-in') {
     return (
@@ -51,7 +51,7 @@ export default function App() {
         session={state.session}
         onSignOut={signOut}
         onSessionEnded={expire}
-        onViewSample={viewSample}
+        onViewDemo={viewDemo}
       />
     );
   }
@@ -62,5 +62,5 @@ export default function App() {
       </p>
     );
   }
-  return <SignIn notice={state.notice} onSignIn={signIn} onViewSample={viewSample} />;
+  return <SignIn notice={state.notice} onSignIn={signIn} onViewDemo={viewDemo} />;
 }

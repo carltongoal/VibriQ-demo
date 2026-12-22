@@ -83,13 +83,6 @@
   }
 }
 
-.notice-sample {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  background: var(--surface-sunken);
-}
-
 .notice-error {
   background: var(--surface-alert);
   color: var(--alert-ink);

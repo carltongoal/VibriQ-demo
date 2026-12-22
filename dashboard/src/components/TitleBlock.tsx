@@ -5,13 +5,13 @@ import { Logo } from './Logo';
 import { StatusGlyph } from './Status';
 import type { GlyphKind } from './Status';
 
-export type Connection = 'connected' | 'connecting' | 'disconnected' | 'sample';
+export type Connection = 'connected' | 'connecting' | 'disconnected' | 'demo';
 
 export const CONNECTION: Record<Connection, { label: string; glyph: GlyphKind }> = {
   connected: { label: 'Connected', glyph: 'good' },
   connecting: { label: 'Connecting', glyph: 'busy' },
   disconnected: { label: 'Disconnected', glyph: 'failed' },
-  sample: { label: 'Not used', glyph: 'none' },
+  demo: { label: 'Not used', glyph: 'none' },
 };
 
 function Row({ name, glyph, children }: { name: string; glyph: GlyphKind; children: ReactNode }) {
@@ -32,12 +32,12 @@ interface TitleBlockProps {
   connection: Connection;
   /** Null when the current state is not known. */
   system: SystemStatus | null;
-  onToggleSample: () => void;
+  onToggleDemo: () => void;
 }
 
 /** The state of the software, kept apart from anything said about a structure. */
 export function TitleBlock(props: TitleBlockProps) {
-  const { title, lastRecording, connection, system, onToggleSample } = props;
+  const { title, lastRecording, connection, system, onToggleDemo } = props;
   const processing = system?.processingCount ?? 0;
   return (
     <section className="title-block" aria-label="System status">
@@ -60,8 +60,8 @@ export function TitleBlock(props: TitleBlockProps) {
           <dd>{lastRecording ? formatFull(lastRecording) : 'None'}</dd>
         </div>
       </dl>
-      <button type="button" className="link" onClick={onToggleSample}>
-        {connection === 'sample' ? 'Return to live data' : 'View sample data'}
+      <button type="button" className="link" onClick={onToggleDemo}>
+        {connection === 'demo' ? 'Exit demo' : 'View demo'}
       </button>
     </section>
   );
