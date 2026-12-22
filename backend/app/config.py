@@ -25,8 +25,11 @@ class Settings(DatabaseSettings):
     max_decompressed_bytes: int = Field(default=10_000_000, gt=0)
     max_samples: int = Field(default=60_000, gt=0)
     max_pending: int = Field(default=20, gt=0)
+    # An analysis takes well under a second. One still open after this long was interrupted.
+    processing_timeout: timedelta = timedelta(minutes=2)
 
-    # Round values for this demonstration. They are not calibrated against real sensors.
+    # Round values chosen for this public implementation with synthetic signals. They are not
+    # calibrated against real sensors.
     segment_s: float = Field(default=8.0, gt=0)
     band_low_hz: float = Field(default=0.75, gt=0)
     band_high_hz: float = Field(default=25.0, gt=0)
@@ -37,7 +40,7 @@ class Settings(DatabaseSettings):
     # cycle at the top of the band.
     max_rate_deviation: float = Field(default=0.02, gt=0)
     max_jitter_s: float = Field(default=0.005, gt=0)
-    min_snr_db: float = 10.0
+    min_peak_to_background_db: float = 10.0
 
     # Alert rules have no default. A site is reported as unassessed until one is set.
     frequency_alert_ratio: float | None = Field(default=None, gt=0)

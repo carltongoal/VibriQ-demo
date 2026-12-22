@@ -3,6 +3,7 @@
 import gzip
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -12,10 +13,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import storage
 from app.config import Settings
+from app.schemas import ResultStatus
 from app.spectral import FloatArray, Measurement, Peak, Sampling
 from tests.conftest import ClientFactory
 from tests.signals import as_jsonl_gz, recording
@@ -157,7 +160,7 @@ def test_ordinary_timing_faults_are_tolerated(client: TestClient) -> None:
 
 
 def test_white_noise_is_not_accepted(client: TestClient) -> None:
-    """The demonstration SNR limit, at the shortest duration, where noise peaks are highest."""
+    """The peak-to-background limit, at the shortest duration, where noise peaks are highest."""
     statuses = {
         outcome(client, recording(1, amplitude=0, seconds=16.1, seed=s))["status"]
         for s in range(40)
@@ -282,24 +285,74 @@ def test_server_fault_is_reported_without_internal_detail(
     def broken(*_: object) -> None:
         raise RuntimeError("secret path")
 
-    monkeypatch.setattr("app.processing.dominant_peak", broken)
+    monkeypatch.setattr("app.processing.clearest_peak", broken)
     result = outcome(client, recording(3.5))
     assert (result["status"], result["detail"]) == ("failed", "Processing failed")
+
+
+def reopen(database: Engine, result_id: str, age: timedelta) -> None:
+    with database.begin() as db:
+        db.execute(
+            text(
+                "UPDATE processing_results SET status = 'processing', timestamp = :time "
+                "WHERE id = :id"
+            ),
+            {"id": result_id, "time": datetime.now(UTC) - age},
+        )
+
+
+def settled_status(client: TestClient, result_id: str) -> str:
+    """The status once the check that runs in the background has had time to act."""
+    deadline = time.monotonic() + 5
+    while True:
+        status = str(client.get(f"/api/results/{result_id}").json()["status"])
+        if status != "processing" or time.monotonic() > deadline:
+            return status
+        time.sleep(0.02)
 
 
 def test_restart_keeps_data_and_closes_interrupted_results(
     make_client: ClientFactory, database: Engine
 ) -> None:
     first = make_client()
-    done, interrupted = (outcome(first, recording(3.5))["id"] for _ in range(2))
-    with database.begin() as db:
-        db.execute(
-            text("UPDATE processing_results SET status = 'processing' WHERE id = :id"),
-            {"id": interrupted},
-        )
+    done, interrupted, recent = (outcome(first, recording(3.5))["id"] for _ in range(3))
+    reopen(database, interrupted, timedelta(minutes=3))
+    reopen(database, recent, timedelta(seconds=5))
     second = make_client()
+    assert settled_status(second, interrupted) == "failed"
     assert second.get(f"/api/results/{done}").json()["status"] == "complete"
-    assert second.get(f"/api/results/{interrupted}").json()["status"] == "failed"
+    # During a rollout the previous version may still be analysing this one.
+    assert second.get(f"/api/results/{recent}").json()["status"] == "processing"
+
+
+def test_a_reported_outcome_never_changes(client: TestClient, database: Engine) -> None:
+    result_id = UUID(outcome(client, recording(3.5))["id"])
+    late = Measurement(Sampling(100, 30, 0.01), Peak(9.0, 1.0, 20.0, False))
+    with Session(database) as db, db.begin():
+        storage.complete_result(db, result_id, late, None, Settings(), 1.0)
+        storage.close_result(db, result_id, ResultStatus.FAILED, "Processing failed", 1.0)
+    result = client.get(f"/api/results/{result_id}").json()
+    assert (result["status"], result["detail"]) == ("complete", None)
+    assert result["peakFreqHz"] == pytest.approx(3.5, abs=0.005)
+
+
+def test_the_check_for_interrupted_results_survives_a_database_fault(
+    make_client: ClientFactory, database: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main.INTERRUPTED_CHECK_S", 0.01)
+    close = storage.fail_interrupted_results
+    faults = iter([OperationalError("", None, Exception("connection lost"))])
+
+    def fail_once(db: Session, timeout: timedelta) -> None:
+        for fault in faults:
+            raise fault
+        close(db, timeout)
+
+    monkeypatch.setattr(storage, "fail_interrupted_results", fail_once)
+    client = make_client()
+    interrupted = outcome(client, recording(3.5))["id"]
+    reopen(database, interrupted, timedelta(minutes=3))
+    assert settled_status(client, interrupted) == "failed"
 
 
 def test_a_small_change_in_frequency_is_measured(client: TestClient) -> None:

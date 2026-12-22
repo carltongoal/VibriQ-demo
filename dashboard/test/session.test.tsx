@@ -9,7 +9,9 @@ const session: Session = {
   expiresAt: '2026-12-23T10:00:00Z',
 };
 const empty: DashboardResponse = {
+  generatedAt: '2026-12-22T10:00:00Z',
   sites: [],
+  summaries: {},
   measurements: {},
   alerts: {},
   systemStatus: { processingCount: 0, scoringEnabled: false, anomalyThreshold: null },

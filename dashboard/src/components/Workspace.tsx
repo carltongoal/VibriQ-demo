@@ -22,6 +22,7 @@ export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps
   );
   const [signOutFailed, setSignOutFailed] = useState(false);
   const site = data?.sites.find((candidate) => candidate.id === siteId);
+  const overall = site && data?.summaries[site.id];
 
   let connection: Connection = 'connecting';
   if (!account) connection = 'demo';
@@ -93,9 +94,9 @@ export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps
             </button>
           ))}
         </nav>
-        <p className="bar-status">
+        <p className={account ? 'bar-status' : 'bar-status bar-demo'}>
           <StatusGlyph kind={CONNECTION[connection].glyph} />
-          {account ? `API ${CONNECTION[connection].label.toLowerCase()}` : 'Demo'}
+          {account ? `API ${CONNECTION[connection].label.toLowerCase()}` : 'Demo: simulated data'}
         </p>
         {account && (
           <p className="account">
@@ -128,10 +129,11 @@ export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps
         </p>
       )}
 
-      {data && site && (
+      {data && site && overall && (
         <SiteView
           key={site.id}
           site={site}
+          overall={overall}
           measurements={data.measurements[site.id] ?? []}
           alerts={data.alerts[site.id] ?? []}
           results={data.results.filter((result) => result.siteId === site.id)}
@@ -139,7 +141,7 @@ export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps
           titleBlock={titleBlock}
         />
       )}
-      {data && !site && <FleetView data={data} onOpen={open} titleBlock={titleBlock} />}
+      {data && !overall && <FleetView data={data} onOpen={open} titleBlock={titleBlock} />}
       {!data && (
         <main className="sheet">
           <div className="work">

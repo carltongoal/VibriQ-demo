@@ -15,7 +15,7 @@ from app.spectral import (
     FloatArray,
     Measurement,
     UnusableRecordingError,
-    dominant_peak,
+    clearest_peak,
     measure_consistency,
     measure_sampling,
 )
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 def analyse_recording(samples: FloatArray, settings: Settings) -> Measurement:
-    """Estimate the dominant frequency of an (n, 4) array of t, ax, ay, az.
+    """Find the clearest spectral peak in an (n, 4) array of t, ax, ay, az.
 
     Raises UnusableRecordingError, with a reason to show the user, if the recording
     does not meet the configured quality limits.
@@ -58,7 +58,7 @@ def analyse_recording(samples: FloatArray, settings: Settings) -> Measurement:
     # Phone accelerometers have limited anti-alias filtering, so the search stops at 80%
     # of the Nyquist frequency.
     high_hz = min(settings.band_high_hz, 0.4 * sampling.rate_hz)
-    peak = dominant_peak(
+    peak = clearest_peak(
         samples[:, 1:], sampling.rate_hz, settings.segment_s, settings.band_low_hz, high_hz
     )
     if peak.at_band_edge:
@@ -66,7 +66,7 @@ def analyse_recording(samples: FloatArray, settings: Settings) -> Measurement:
             f"Strongest response is at the edge of the {settings.band_low_hz:g} to "
             f"{high_hz:g} Hz search band"
         )
-    if peak.snr_db < settings.min_snr_db:
+    if peak.peak_to_background_db < settings.min_peak_to_background_db:
         raise UnusableRecordingError("No frequency stands out from the background vibration")
     return Measurement(sampling, peak)
 

@@ -4,7 +4,7 @@ import { createDemoData } from '../src/services/demoData';
 
 const data = createDemoData();
 const [site] = data.sites;
-const measurements = data.measurements['nancy-rothwell'] ?? [];
+const measurements = data.measurements['northbank'] ?? [];
 
 test('demo frequencies vary within 3% of the baseline', () => {
   const summary = summarise(measurements);
@@ -20,7 +20,24 @@ test('demo recordings are from December 2025, in order, within the limits of the
   expect(times).toEqual(times.toSorted((a, b) => a - b));
   for (const result of data.results) {
     const recorded = new Date(result.timestamp);
-    expect([recorded.getFullYear(), recorded.getMonth()]).toEqual([2025, 11]);
+    expect([recorded.getUTCFullYear(), recorded.getUTCMonth()]).toEqual([2025, 11]);
   }
   expect(createDemoData()).toEqual(data);
+});
+
+test('the demo reports OK because its rule was applied to every reading', () => {
+  const baseline = site?.baselineFreqHz ?? NaN;
+  expect(site?.status).toBe('OK');
+  for (const { peakFreqHz } of measurements) {
+    expect(Math.abs(peakFreqHz / baseline - 1)).toBeLessThan(0.05);
+  }
+});
+
+test('demo statistics cover the last seven days', () => {
+  const end = Date.parse(data.generatedAt);
+  const week = measurements.filter((m) => Date.parse(m.timestamp) >= end - 7 * 86_400_000);
+  const summary = data.summaries['northbank'];
+  expect(summary?.weekCount).toBe(week.length);
+  expect(summary?.weekMeanFreqHz).toBeCloseTo(summarise(week)?.mean ?? NaN, 9);
+  expect(summary?.measurementCount).toBe(measurements.length);
 });

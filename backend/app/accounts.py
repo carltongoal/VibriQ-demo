@@ -54,6 +54,11 @@ def find_user(db: Session, email: str) -> UserRow | None:
     return db.scalar(select(UserRow).where(UserRow.email == email))
 
 
+def lock_user(db: Session, user_id: UUID) -> UserRow | None:
+    """Read a user, making a simultaneous password change wait until the transaction ends."""
+    return db.scalar(select(UserRow).where(UserRow.id == user_id).with_for_update())
+
+
 def open_session(
     db: Session, user: UserRow, lifetime: timedelta, *, browser: bool, replaces: str | None = None
 ) -> NewSession:

@@ -46,8 +46,12 @@ def sign_in(
     if user is None or not valid:
         raise HTTPException(401, "Incorrect email or password")
 
+    checked_hash = user.password_hash
     with app.sessions.begin() as db:
-        user = db.merge(user)
+        user = accounts.lock_user(db, user.id)
+        # The password may have been changed while the old one was being checked.
+        if user is None or user.password_hash != checked_hash:
+            raise HTTPException(401, "Incorrect email or password")
         if security.needs_rehash(user.password_hash):
             user.password_hash = security.hash_password(password)
         session = accounts.open_session(db, user, lifetime, browser=browser, replaces=previous)

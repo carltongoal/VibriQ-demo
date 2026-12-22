@@ -88,7 +88,7 @@ class ProcessingResult(ApiModel):
     status: ResultStatus
     detail: str | None
     peak_freq_hz: float | None
-    snr_db: float | None
+    peak_to_background_db: float | None
     anomaly_score: float | None  # None means unscored
     processing_time_ms: float | None
 
@@ -98,10 +98,25 @@ class Measurement(ApiModel):
     site_id: str
     timestamp: datetime
     peak_freq_hz: float
-    peak_power: float
-    snr_db: float
+    peak_density: float  # (m/s²)²/Hz
+    peak_to_background_db: float  # peak PSD over the median PSD of the band, not an SNR
     sample_rate_hz: float
     duration_s: float
+    trailing_mean_hz: float  # mean peak frequency over the seven days up to this measurement
+
+
+class SiteSummary(ApiModel):
+    """Statistics over every stored measurement, however many the dashboard lists.
+
+    A week is the 168 hours up to and including the response's generated_at, so it does not
+    depend on a time zone. Its means are None when nothing was measured in that time.
+    """
+
+    measurement_count: int
+    first_measurement_at: datetime | None
+    week_count: int
+    week_mean_freq_hz: float | None
+    week_mean_peak_to_background_db: float | None
 
 
 class Alert(ApiModel):
@@ -120,7 +135,9 @@ class SystemStatus(ApiModel):
 
 
 class DashboardResponse(ApiModel):
+    generated_at: datetime
     sites: list[Site]
-    measurements: dict[str, list[Measurement]]
+    summaries: dict[str, SiteSummary]
+    measurements: dict[str, list[Measurement]]  # the latest 100 of each site
     alerts: dict[str, list[Alert]]
     system_status: SystemStatus

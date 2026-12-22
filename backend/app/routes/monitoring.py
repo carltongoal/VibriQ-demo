@@ -71,7 +71,7 @@ def read_result(result_id: UUID, current: CurrentUser, db: Db) -> ProcessingResu
 def list_results(
     current: CurrentUser, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 100
 ) -> list[ProcessingResult]:
-    """List the most recent uploads, including those that were rejected."""
+    """List the most recent uploads of each site, including those that were rejected."""
     return storage.get_recent_results(db, visible_sites(current, db), limit)
 
 

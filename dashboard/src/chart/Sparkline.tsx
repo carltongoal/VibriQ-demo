@@ -3,11 +3,11 @@ import { timeOf } from './scales';
 import { useWidth } from './useWidth';
 
 /** The smallest range shown, in the units plotted, so that steady values look steady. */
-const MIN_REACH = { peakFreqHz: 0.02, snrDb: 5 };
+const MIN_REACH = { peakFreqHz: 0.02, peakToBackgroundDb: 5 };
 
 interface SparklineProps {
   measurements: Measurement[];
-  field: 'peakFreqHz' | 'snrDb';
+  field: 'peakFreqHz' | 'peakToBackgroundDb';
   height: number;
   baseline?: number | null;
   alertIds?: Set<string>;

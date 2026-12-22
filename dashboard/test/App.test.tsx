@@ -1,9 +1,25 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import App from '../src/App';
-import type { DashboardResponse, Measurement, ProcessingResult, Session } from '../src/types';
+import type {
+  DashboardResponse,
+  Measurement,
+  ProcessingResult,
+  Session,
+  SiteSummary,
+} from '../src/types';
+
+const emptySummary: SiteSummary = {
+  measurementCount: 0,
+  firstMeasurementAt: null,
+  weekCount: 0,
+  weekMeanFreqHz: null,
+  weekMeanPeakToBackgroundDb: null,
+};
 
 const dashboard: DashboardResponse = {
+  generatedAt: '2026-12-22T10:00:00Z',
+  summaries: { 'test-rig': emptySummary },
   sites: [
     {
       id: 'test-rig',
@@ -26,7 +42,7 @@ const rejected: ProcessingResult = {
   status: 'rejected',
   detail: 'Recording lasts 10.0 s; at least 16 s is needed',
   peakFreqHz: null,
-  snrDb: null,
+  peakToBackgroundDb: null,
   anomalyScore: null,
   processingTimeMs: 3,
 };
@@ -106,7 +122,7 @@ test('an unavailable backend shows an error and never the demo', async () => {
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toContain('502');
   expect(screen.getByText('Disconnected')).toBeTruthy();
-  expect(screen.queryByText(/Nancy Rothwell Building/)).toBeNull();
+  expect(screen.queryByText(/Northbank Engineering Centre/)).toBeNull();
 });
 
 test('a later failure keeps the last data and marks it as such', async () => {
@@ -127,11 +143,11 @@ test('the demo opens only on request and is kept apart from live data', async ()
   render(<App />);
   await screen.findByText('Connected');
   fireEvent.click(screen.getByRole('button', { name: 'View demo' }));
-  expect(screen.getByRole('heading', { name: 'Nancy Rothwell Building' })).toBeTruthy();
-  expect(screen.getByText('Demo')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Northbank Engineering Centre' })).toBeTruthy();
+  expect(screen.getByText('Demo: simulated data')).toBeTruthy();
   expect(screen.queryByText('Connected')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
-  expect(screen.queryAllByText('Nancy Rothwell Building')).toHaveLength(0);
+  expect(screen.queryAllByText('Northbank Engineering Centre')).toHaveLength(0);
 });
 
 const HOUR_MS = 3_600_000;
@@ -143,10 +159,11 @@ const reading = (day: number, peakFreqHz: number): Measurement => ({
   siteId: 'test-rig',
   timestamp: new Date(start + day * 24 * HOUR_MS).toISOString(),
   peakFreqHz,
-  peakPower: 0.0003,
-  snrDb: 18,
+  peakDensity: 0.0003,
+  peakToBackgroundDb: 18,
   sampleRateHz: 99.5,
   durationS: 30,
+  trailingMeanHz: peakFreqHz,
 });
 
 const complete = (
@@ -165,6 +182,15 @@ const readings = Array.from({ length: 40 }, (_, day) => reading(day, day === ale
 
 const measured = (measurements: Measurement[]): DashboardResponse => ({
   ...dashboard,
+  summaries: {
+    'test-rig': {
+      measurementCount: measurements.length,
+      firstMeasurementAt: measurements[0]?.timestamp ?? null,
+      weekCount: 7,
+      weekMeanFreqHz: 3.497,
+      weekMeanPeakToBackgroundDb: 18,
+    },
+  },
   measurements: { 'test-rig': measurements },
   alerts: {
     'test-rig': [
@@ -254,4 +280,36 @@ test('statistics describe the readings in view', async () => {
   fireEvent.click(screen.getByRole('button', { name: '14 days' }));
   expect(statistics()).toContain('14 readings shown');
   expect(statistics()).toContain('Lowest3.497 Hz (−0.1%)');
+});
+
+const metric = (label: string) =>
+  screen.getByText(label, { selector: 'dt' }).parentElement?.textContent;
+
+test('weekly and total figures come from the backend, not from the readings listed', async () => {
+  const response = measured(readings);
+  response.summaries['test-rig'] = {
+    measurementCount: 5120,
+    firstMeasurementAt: '2026-05-02T09:00:00Z',
+    weekCount: 168,
+    weekMeanFreqHz: 3.6,
+    weekMeanPeakToBackgroundDb: 15.5,
+  };
+  respond([], response);
+  render(<App />);
+  await openSite(/Test Rig/);
+  expect(metric('7-day mean')).toContain('3.600 Hz');
+  expect(metric('7-day peak/background')).toContain('15.5 dB');
+  expect(metric('Readings')).toContain('5120Since 2 May');
+  expect(screen.getByRole('button', { name: 'Latest 40' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+});
+
+test('a site with no reading this week shows no weekly mean', async () => {
+  const response = measured(readings);
+  response.summaries['test-rig'] = { ...emptySummary, measurementCount: 40 };
+  respond([], response);
+  render(<App />);
+  await openSite(/Test Rig/);
+  expect(metric('7-day mean')).toContain('No readings in the last 7 days');
+  expect(metric('Latest peak')).toContain('3.497 Hz');
 });

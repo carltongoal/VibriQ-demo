@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Sparkline } from '../chart/Sparkline';
 import { ChartControls, chartMargin, Overview, TrendChart } from '../chart/TrendChart';
-import { DAY, meanSince, summarise, timeOf } from '../chart/scales';
+import { summarise } from '../chart/scales';
 import { useTimeline } from '../chart/useTimeline';
 import { useWidth } from '../chart/useWidth';
 import {
@@ -15,7 +15,14 @@ import {
   noAlertsText,
   STATUS,
 } from '../format';
-import type { Alert, Site, ProcessingResult, SystemStatus, Measurement } from '../types';
+import type {
+  Alert,
+  Site,
+  ProcessingResult,
+  SiteSummary,
+  SystemStatus,
+  Measurement,
+} from '../types';
 import { Recordings } from './Recordings';
 import { SiteStatus, StatusGlyph } from './Status';
 
@@ -45,6 +52,7 @@ function Metric({ label, value, unit, children }: MetricProps) {
 
 interface SiteViewProps {
   site: Site;
+  overall: SiteSummary;
   measurements: Measurement[];
   alerts: Alert[];
   results: ProcessingResult[];
@@ -53,7 +61,7 @@ interface SiteViewProps {
 }
 
 export function SiteView(props: SiteViewProps) {
-  const { site, measurements, alerts, results, system, titleBlock } = props;
+  const { site, overall, measurements, alerts, results, system, titleBlock } = props;
   const [plotRef, width] = useWidth();
   const timeline = useTimeline(measurements, width, chartMargin(width));
   const { selected } = timeline;
@@ -61,12 +69,9 @@ export function SiteView(props: SiteViewProps) {
   const baseline = site.baselineFreqHz;
   const latest = measurements.at(-1);
   const shown = selected ?? latest;
-  const averageSnr =
-    measurements.length > 0
-      ? measurements.reduce((sum, measurement) => sum + measurement.snrDb, 0) / measurements.length
-      : null;
   const alertIds = new Set(alerts.map((alert) => alert.measurementId));
-  const lastWeek = latest && meanSince(measurements, timeOf(latest) - 7 * DAY);
+  const { weekMeanFreqHz: weekMean, weekMeanPeakToBackgroundDb: weekRatio } = overall;
+  const latestOnly = overall.measurementCount > measurements.length ? measurements.length : null;
   const summary = summarise(timeline.visible);
   const scores = new Map(
     results.flatMap(({ id, anomalyScore }) =>
@@ -97,14 +102,22 @@ export function SiteView(props: SiteViewProps) {
           <Metric label="Baseline" value={baseline === null ? null : formatHz(baseline)} unit="Hz">
             {baseline === null ? 'Not set, so change can’t be shown' : 'Set for this site'}
           </Metric>
-          <Metric label="7-day mean" value={lastWeek ? formatHz(lastWeek) : null} unit="Hz">
-            {lastWeek && baseline !== null && `${formatChange(lastWeek, baseline)} from baseline`}
+          <Metric
+            label="7-day mean"
+            value={weekMean === null ? null : formatHz(weekMean)}
+            unit="Hz"
+          >
+            {weekMean === null
+              ? 'No readings in the last 7 days'
+              : baseline !== null && `${formatChange(weekMean, baseline)} from baseline`}
           </Metric>
-          <Metric label="Average SNR" value={averageSnr?.toFixed(1) ?? null} unit="dB">
-            <Sparkline measurements={measurements} field="snrDb" height={22} />
+          <Metric label="7-day peak/background" value={weekRatio?.toFixed(1) ?? null} unit="dB">
+            <Sparkline measurements={measurements} field="peakToBackgroundDb" height={22} />
           </Metric>
-          <Metric label="Readings" value={String(measurements.length)}>
-            {measurements[0] ? `Since ${formatDay(measurements[0].timestamp)}` : 'None received'}
+          <Metric label="Readings" value={String(overall.measurementCount)}>
+            {overall.firstMeasurementAt
+              ? `Since ${formatDay(overall.firstMeasurementAt)}`
+              : 'None received'}
           </Metric>
         </dl>
 
@@ -113,7 +126,7 @@ export function SiteView(props: SiteViewProps) {
             <h2 id="trend">
               Peak frequency <span className="unit">Hz</span>
             </h2>
-            {latest && <ChartControls timeline={timeline} />}
+            {latest && <ChartControls timeline={timeline} latestOnly={latestOnly} />}
           </div>
           {latest ? (
             <>
@@ -173,7 +186,13 @@ export function SiteView(props: SiteViewProps) {
       <aside className="notes">
         <section aria-labelledby="alerts">
           <h2 id="alerts">
-            Alerts {alerts.length > 0 && <span className="alert-count">{alerts.length}</span>}
+            Alerts{' '}
+            {alerts.length > 0 && (
+              <span className="alert-count">
+                {alerts.length}
+                {alerts.length >= ALERT_LIMIT && '+'}
+              </span>
+            )}
           </h2>
           {alerts.length > 0 ? (
             <ol className="alerts">
@@ -269,12 +288,12 @@ export function SiteView(props: SiteViewProps) {
                 <dd>{shown.durationS.toFixed(1)} s</dd>
               </div>
               <div>
-                <dt>SNR</dt>
-                <dd>{shown.snrDb.toFixed(1)} dB</dd>
+                <dt>Peak-to-background</dt>
+                <dd>{shown.peakToBackgroundDb.toFixed(1)} dB</dd>
               </div>
               <div>
                 <dt>Peak density</dt>
-                <dd>{(shown.peakPower * 1e3).toPrecision(3)} × 10⁻³ (m/s²)²/Hz</dd>
+                <dd>{(shown.peakDensity * 1e3).toPrecision(3)} × 10⁻³ (m/s²)²/Hz</dd>
               </div>
               <div>
                 <dt>Anomaly score</dt>

@@ -10,8 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
-from app import security
+from app import accounts, security
 from app.config import Settings
 from tests.conftest import (
     OPERATOR,
@@ -244,3 +245,24 @@ def test_database_address_is_required_and_not_printed(monkeypatch: pytest.Monkey
     with pytest.raises(ValidationError, match="database_url"):
         Settings()
     assert "hunter2" not in repr(Settings(database_url=SecretStr("postgresql://u:hunter2@db/x")))
+
+
+def test_a_password_change_during_sign_in_wins(
+    app: TestClient, database: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old password must neither open a session nor be written back over the new one."""
+    verify = security.verify_password
+
+    def change_meanwhile(password: str, password_hash: str | None) -> bool:
+        valid = verify(password, password_hash)
+        with Session(database) as db, db.begin():
+            accounts.set_password(db, OPERATOR, "a different password")
+        return valid
+
+    with monkeypatch.context() as patch:
+        patch.setattr(security, "verify_password", change_meanwhile)
+        assert attempt(app, PASSWORD) == 401
+    with database.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM sessions")) == 0
+    assert attempt(app, PASSWORD) == 401
+    assert attempt(app, "a different password") == 200

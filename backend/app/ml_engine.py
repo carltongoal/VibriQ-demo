@@ -1,7 +1,8 @@
-"""Optional anomaly scoring with a PyTorch model.
+"""The integration contract for optional anomaly scoring.
 
-This demonstrates restricted model loading behind a generic interface. A model receives only the
-two values that the API already publishes.
+No model is included. A compatible implementation and its weights are supplied externally and
+have to be configured deliberately. Without them results are stored as unscored: nothing
+stands in for a score. A model receives only the two values that the API already publishes.
 
 The architecture is ordinary Python code, named by VIBRIQ_MODEL_FACTORY as
 "package.module:function", and the weights are a state_dict file. Keeping the two apart
@@ -29,7 +30,10 @@ class AnomalyScorer(Protocol):
 
 
 class TorchScorer:
-    """Runs a module whose forward takes the tensor [frequency_hz, snr_db], returning a scalar."""
+    """Runs a module that takes the tensor [frequency_hz, peak_to_background_db].
+
+    It must return a scalar.
+    """
 
     def __init__(self, factory: str, weights_path: str) -> None:
         import torch  # imported here because it is an optional dependency
@@ -44,7 +48,9 @@ class TorchScorer:
 
     def score(self, peak: Peak) -> float:
         with self._torch.inference_mode():
-            return float(self._model(self._torch.tensor([peak.frequency_hz, peak.snr_db])))
+            return float(
+                self._model(self._torch.tensor([peak.frequency_hz, peak.peak_to_background_db]))
+            )
 
 
 def load_scorer(settings: Settings) -> AnomalyScorer | None:

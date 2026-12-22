@@ -5,7 +5,6 @@ import {
   DAY,
   frequencyScale,
   HOUR,
-  meanSince,
   niceMax,
   summarise,
   timeTicks,
@@ -17,10 +16,11 @@ const measurement = (peakFreqHz: number, time = 0): Measurement => ({
   siteId: 'b',
   timestamp: new Date(time).toISOString(),
   peakFreqHz,
-  peakPower: 1,
-  snrDb: 20,
+  peakDensity: 1,
+  peakToBackgroundDb: 20,
   sampleRateHz: 100,
   durationS: 30,
+  trailingMeanHz: peakFreqHz,
 });
 
 test.each([
@@ -78,10 +78,4 @@ test('statistics use the sample standard deviation and need two readings', () =>
   expect(summarise([measurement(1.5)])).toBeNull();
   const summary = summarise([measurement(1), measurement(2), measurement(3)]);
   expect(summary).toEqual({ mean: 2, deviation: 1, low: 1, high: 3 });
-});
-
-test('the weekly mean covers only the readings in its window', () => {
-  const measurements = [0, 5, 9].map((day) => measurement(day + 1, day * DAY));
-  expect(meanSince(measurements, 2 * DAY, 9 * DAY)).toBe(8);
-  expect(meanSince(measurements, 10 * DAY)).toBeNull();
 });

@@ -114,13 +114,6 @@ export function continuousRuns(measurements: Measurement[]): Measurement[][] {
   return runs;
 }
 
-export function meanSince(measurements: Measurement[], start: number, end = Infinity) {
-  const values = measurements
-    .filter((measurement) => timeOf(measurement) >= start && timeOf(measurement) <= end)
-    .map((measurement) => measurement.peakFreqHz);
-  return values.length > 0 ? values.reduce((sum, hz) => sum + hz, 0) / values.length : null;
-}
-
 /** The mean, sample standard deviation and range, or null for fewer than two readings. */
 export function summarise(measurements: Measurement[]) {
   const values = measurements.map((measurement) => measurement.peakFreqHz);

@@ -1,14 +1,17 @@
 """FastAPI application. Run with: uvicorn --factory app.main:create_app"""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
 from app import storage
@@ -20,6 +23,30 @@ from app.routes import auth, monitoring
 
 # Multipart boundaries and form fields sent along with the file.
 FORM_OVERHEAD_BYTES = 10_000
+INTERRUPTED_CHECK_S = 30
+
+logger = logging.getLogger(__name__)
+
+
+async def close_interrupted_results(
+    sessions: sessionmaker[Session], settings: Settings, stopping: asyncio.Event
+) -> None:
+    """Repeat until the application stops, so that a crash or lost database leaves nothing open.
+
+    Recordings are analysed in memory, so an interrupted one cannot be resumed.
+    """
+
+    def close() -> None:
+        with sessions.begin() as db:
+            storage.fail_interrupted_results(db, settings.processing_timeout)
+
+    while not stopping.is_set():
+        try:
+            await run_in_threadpool(close)
+        except SQLAlchemyError:
+            logger.exception("Could not check for interrupted results")
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stopping.wait(), INTERRUPTED_CHECK_S)
 
 
 def create_app(settings: Settings | None = None, scorer: AnomalyScorer | None = None) -> FastAPI:
@@ -32,9 +59,12 @@ def create_app(settings: Settings | None = None, scorer: AnomalyScorer | None = 
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        with sessions.begin() as db:
-            storage.fail_interrupted_results(db)
+        stopping = asyncio.Event()
+        task = asyncio.create_task(close_interrupted_results(sessions, settings, stopping))
         yield
+        # Not cancelled, because a query that is under way still needs its connection.
+        stopping.set()
+        await task
         engine.dispose()
 
     app = FastAPI(title="VibriQ API", version="1.0.0", lifespan=lifespan)
