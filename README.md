@@ -1,37 +1,41 @@
 # VibriQ
 
-VibriQ is a full-stack prototype for vibration monitoring. A Flutter app records a structure's vibration with a phone's accelerometer, a FastAPI backend estimates the dominant frequency, and a React dashboard tracks the results for each site.
+VibriQ is a full-stack system for vibration monitoring. A Flutter app records a structure's vibration with a phone's accelerometer, a FastAPI backend estimates the dominant frequency, and a React dashboard tracks the results for each site.
 
 A structure's natural frequencies depend on its stiffness and mass, so a lasting shift can point to a change in its condition.
 
-| Dashboard | Mobile app |
-|---|---|
-| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard showing the peak frequency trend for an example site" width="650"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app during a recording" width="120"> |
+<img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="100%">
 
 ## Scope
 
-This repository is a deliberately scoped technical demonstration by Jake Sadan. It shows the complete path from sensor to dashboard: mobile capture, API design, numerical analysis, data storage, a web interface, containers and CI.
-
-VibriQ's proprietary functionality has been intentionally withheld. The signal processing published here is a standard textbook method, and the anomaly scoring interface is generic and has no model.
+This repository contains a selected implementation of VibriQ's full-stack architecture, including mobile data acquisition, backend processing, persistent storage, authentication and dashboard visualisation. Proprietary analytical methods, trained models and commercial datasets are maintained separately. The signal processing here uses standard methods, and the PyTorch interface is generic.
 
 ## Architecture
 
 ![System architecture](docs/architecture.svg)
 
 1. The Flutter app records three axes for 30 seconds and uploads them as gzipped JSON lines.
-2. The FastAPI backend validates every sample, responds with 202 and analyses the recording in the background.
+2. The FastAPI backend checks the user's permission for the site, validates every sample, responds with 202 and analyses the recording in the background.
 3. The analysis either produces a frequency or rejects the recording with a reason. The app polls for that outcome.
-4. SQLAlchemy stores the result, and the React dashboard displays it through a small Express server that holds the API key.
+4. PostgreSQL stores the result, and the React dashboard shows it to the users who have access to the site.
 
 | Folder | Contents |
 |---|---|
-| [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy with SQLite, optional PyTorch |
+| [backend/](backend) | Python 3.13, FastAPI, NumPy, SciPy, SQLAlchemy, Alembic, PostgreSQL 18, optional PyTorch |
 | [dashboard/](dashboard) | React, strict TypeScript, Vite, hand-built SVG charts, Express |
-| [mobile/](mobile) | Flutter app and [build guide](mobile/README.md) |
-| [infra/cloud-run/](infra/cloud-run) | Example Cloud Run deployment with Workload Identity Federation |
+| [mobile/](mobile) | Flutter app for Android and iOS, and its [build guide](mobile/README.md) |
+| [infra/cloud-run/](infra/cloud-run) | Example deployment to Cloud Run and Cloud SQL with Workload Identity Federation |
 | [docs/](docs) | [Signal processing](docs/signal-processing.md) and [development history](docs/development-history.md) |
 
+<img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="420">
+
 ## Engineering decisions
+
+**Sessions can be revoked.** Signing in issues a random token, and the database keeps only its hash. Signing out therefore takes effect at once, which a self-contained token such as a JWT would not allow. Passwords are hashed with Argon2id, and repeated sign-in attempts are limited for each account.
+
+**Each client stores its session in the safest place it has.** The app keeps its token in the Android Keystore or iOS Keychain. The browser gets a cookie that scripts cannot read, with a separate CSRF token for requests that change something. Neither client contains a key.
+
+**Permissions belong to sites.** Users see only the sites they are members of, and only operators can upload. A site that a user cannot see gives the same response as one that does not exist.
 
 **Sampling rate is measured, not assumed.** Phones treat the requested rate as a hint. The backend works out the rate from the sensor's own timestamps and checks that it stayed steady, because an error in the rate shifts every frequency by the same proportion.
 
@@ -39,35 +43,35 @@ VibriQ's proprietary functionality has been intentionally withheld. The signal p
 
 **Unusable recordings are rejected, not repaired.** Short, interrupted, unevenly sampled or noisy recordings are refused with a reason that both interfaces display.
 
-**Missing information stays visible.** A site is "unassessed" until an alert rule is configured, and a measurement without a model is "unscored". Neither is shown as healthy.
-
-**Keys have separate roles.** The mobile app's key can upload but cannot read the dashboard. The dashboard's key stays on the server and never reaches the browser.
-
-**Retries are idempotent.** The app sends a random id with each recording, so an upload repeated after a timeout is measured once.
+**Retries are idempotent.** The app sends a random id with each recording, so an upload repeated after a timeout is measured once. A unique constraint enforces this even when two copies arrive together.
 
 **Uploads are bounded.** The backend limits the compressed size, the decompressed size, the number of samples and the number of recordings waiting.
 
-**Model loading is restricted.** The PyTorch interface builds a model from installed Python code and loads its weights in weights-only mode, which accepts tensors and a short list of other types. Weights should still come from a trusted source.
-
 ## Getting started
 
-Copy `.env.example` to `.env` and set both keys. The file includes a command that generates them.
+Copy `.env.example` to `.env` and set the database password. The file includes a command that generates one.
 
 ### With Docker
 
 ```
-docker compose up --build
+docker compose up --build --detach --wait
+docker compose exec backend python -m app.manage demo
 ```
 
-The dashboard is at http://localhost:8080 and the API documentation at http://localhost:8000/docs.
+The second command creates two example sites and the account `demo@example.com`, and asks you to choose its password. Sign in at http://localhost:8080. The API documentation is at http://localhost:8000/docs.
+
+The dashboard can also show simulated data without an account.
 
 ### Without Docker
 
-This needs [uv](https://docs.astral.sh/uv/) and Node.js 24.2 or later. Start the backend:
+This needs [uv](https://docs.astral.sh/uv/) and Node.js 24.2 or later. PostgreSQL still runs in a container:
 
 ```
+docker compose up --detach --wait db
 cd backend
 uv sync
+uv run --env-file ../.env alembic upgrade head
+uv run --env-file ../.env python -m app.manage demo
 uv run --env-file ../.env uvicorn --factory app.main:create_app
 ```
 
@@ -81,14 +85,18 @@ npm run dev
 
 ### Send a synthetic recording
 
-With the backend running:
+With the backend running, sign in as the demo user and upload a 3.5 Hz signal:
 
 ```
 cd backend
-uv run --env-file ../.env scripts/simulate_test_rig.py --freq 3.5
+uv run scripts/simulate_test_rig.py --freq 3.5
 ```
 
-The result should show a `peakFreqHz` of 3.5. Add `--amplitude 0` to send noise alone, which is rejected.
+The result should show a `peakFreqHz` of about 3.5. Add `--amplitude 0` to send noise alone, which is rejected.
+
+### Manage accounts
+
+There is no public registration. `python -m app.manage --help` lists the commands that create users and sites and grant access.
 
 ## Tests
 
@@ -98,19 +106,17 @@ The result should show a `peakFreqHz` of 3.5. Add `--amplitude 0` to send noise 
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-The backend tests compare estimates with known signals and follow uploads through the API and database. The model tests need `uv sync --extra ml` and are skipped without it. SQLite is the default database, and the API tests also pass on PostgreSQL 16.
+The backend tests run on PostgreSQL. Set `VIBRIQ_TEST_DATABASE_URL` to a server where the role may create databases, such as the one that Compose starts. The tests apply the migrations to a temporary database and remove it afterwards. The model tests and type checks need `uv sync --extra ml`.
 
-[CI](.github/workflows/ci.yml) runs these checks, builds both images, sends a recording through the running containers, and scans for secrets and known vulnerabilities.
+[CI](.github/workflows/ci.yml) runs these checks, builds the Android app and both images, follows a recording from sign-in to the dashboard, restarts the containers to confirm that the data persists, and scans for secrets and known vulnerabilities.
 
-## Limitations
+## Deployment
 
-- VibriQ has been tested with simulated recordings, and the dashboard image shows example data. It has not yet been validated against a reference accelerometer.
-- A spectral peak is not always a structure's natural frequency, since machinery and footfall also produce peaks.
-- The backend runs as a single instance, and a public deployment would need user sign-in and rate limiting. The Cloud Run example has not been deployed.
+The [Cloud Run example](infra/cloud-run) covers Cloud SQL, database migrations, Secret Manager and a separate identity for each service.
 
 ## Authorship
 
-VibriQ was conceived, directed and developed by Jake Sadan. It began in August 2025 as SpanSense and became VibriQ that December. Cursor, an AI-assisted editor, was used during the original development, and Claude assisted with reviewing, correcting, refactoring and testing this public version. See the [development history](docs/development-history.md).
+VibriQ was conceived, directed and developed by Jake Sadan. Cursor and Claude were used as AI-assisted development tools. See the [development history](docs/development-history.md).
 
 ## Licence
 

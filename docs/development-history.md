@@ -2,17 +2,17 @@
 
 | Period | Milestone |
 |---|---|
-| August 2025 | SpanSense, the first version: Flutter app and Python services |
-| September to November 2025 | Mobile prototypes |
-| December 2025 | VibriQ: FastAPI backend, React dashboard, PyTorch, Docker and Cloud Run |
-| December 2026 | Public demonstration version |
+| August 2025 | Initial SpanSense mobile and Python prototypes |
+| September to November 2025 | Continued mobile application development |
+| December 2025 | VibriQ full-stack development |
+| December 2026 | Public portfolio implementation, refactoring, testing and updated infrastructure |
 
-## Public version
+## Public implementation
 
-The architecture, technologies and visual design come from the 2025 project. For this repository, the code was restructured into smaller modules, with strict type checking, automated tests, locked dependencies and CI.
+The overall architecture and visual design come from the 2025 project. For this repository, the code was restructured into smaller modules with strict type checking, automated tests, locked dependencies and CI.
 
-The signal processing was replaced with a standard textbook method and the scoring interface was made generic. VibriQ's proprietary functionality remains private, and this repository has its own Git history.
+Authentication, site permissions and PostgreSQL storage were written for this version. The signal processing uses standard methods, and VibriQ's proprietary methods are maintained separately.
 
 ## Authorship
 
-VibriQ was conceived, directed and developed by Jake Sadan. Cursor, an AI-assisted editor, was used during the 2025 development. Claude assisted with the review, corrections, refactoring and tests for the public version.
+VibriQ was conceived, directed and developed by Jake Sadan. Cursor and Claude were used as AI-assisted development tools.
