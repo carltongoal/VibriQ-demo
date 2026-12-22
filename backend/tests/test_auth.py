@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 
@@ -266,3 +267,20 @@ def test_a_password_change_during_sign_in_wins(
         assert db.scalar(text("SELECT count(*) FROM sessions")) == 0
     assert attempt(app, PASSWORD) == 401
     assert attempt(app, "a different password") == 200
+
+
+def test_sign_in_waits_for_an_unfinished_password_change(app: TestClient, database: Engine) -> None:
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    with ThreadPoolExecutor(1) as pool, Session(database) as db:
+        accounts.set_password(db, OPERATOR, "a different password")
+        signing_in = pool.submit(attempt, app, PASSWORD)
+        deadline = monotonic() + 10
+        with database.connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+            while not signing_in.done() and monotonic() < deadline and not monitor.scalar(waiting):
+                pass
+        assert not signing_in.done()
+        db.commit()
+        assert signing_in.result() == 401

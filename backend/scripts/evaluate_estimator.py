@@ -206,6 +206,7 @@ BEHAVIOURS = [
     ),
     Behaviour("drift from 3.0 to 3.1 Hz", drifting, 3.0, 3.1),
     near("3 Hz, phone at a random orientation", rotated, 3.0),
+    near("3 Hz, sampled at 87 Hz", lambda s: recording(3.0, rate=87.0, seed=s), 3.0),
     near("3 Hz, 0.1% of readings missing", with_readings_missing(0.001), 3.0),
     near("3 Hz, 1% of readings missing", with_readings_missing(0.01), 3.0, may_refuse=True),
     # Turning the phone moves gravity between the axes, which hides the vibration.

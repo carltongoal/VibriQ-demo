@@ -41,7 +41,7 @@ The changes that matter are small, often a few per cent, and temperature, occupa
 
 ### Checking the estimates
 
-An evaluation runs the estimator on 2,900 synthetic recordings with known answers. It measures how close the frequencies are, whether unusable recordings are refused for the right reason, and what is reported when a recording is not one steady tone.
+An evaluation runs the estimator on 3,000 synthetic recordings with known answers. It measures how close the frequencies are, whether unusable recordings are refused for the right reason, and what is reported when a recording is not one steady tone.
 
 | Synthetic recordings, 1 to 2 Hz | Accepted | Median error | Largest error |
 |---|---|---|---|

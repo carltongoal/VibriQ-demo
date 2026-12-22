@@ -81,6 +81,16 @@ def test_the_trailing_mean_includes_measurements_that_are_not_listed(
     assert listed[-1]["trailingMeanHz"] == pytest.approx((100 * 3.0 + 69 * 4.0) / 169)
 
 
+def test_other_sites_do_not_affect_the_statistics(client: TestClient, store: Store) -> None:
+    now = datetime.now(UTC)
+    store([(now - 2 * HOUR, 3.0)])
+    store([(now - HOUR, 9.0), (now - 3 * HOUR, 9.0)], site="other")
+    result = dashboard(client)
+    assert result["summaries"]["rig"]["weekMeanFreqHz"] == 3.0
+    assert result["summaries"]["rig"]["measurementCount"] == 1
+    assert [m["trailingMeanHz"] for m in result["measurements"]["rig"]] == [3.0]
+
+
 def test_irregular_measurements_count_equally(client: TestClient, store: Store) -> None:
     """It is a mean of readings, not of time, so a burst weighs more than a lone reading."""
     now = datetime.now(UTC)
