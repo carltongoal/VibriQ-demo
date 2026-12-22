@@ -1,0 +1,53 @@
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite*
+
+# Credentials
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+key.properties
+*credentials*.json
+*service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Model weights and recordings
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.npy
+*.npz
+*.jsonl
+*.jsonl.gz
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Flutter. Platform folders are generated with `flutter create`.
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+*.iml
+/mobile/.metadata
+/mobile/config.json
+/mobile/android/
+/mobile/ios/
+
+.idea/
+.vscode/

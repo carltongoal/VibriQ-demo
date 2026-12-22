@@ -1,0 +1,65 @@
+# Example only. GitHub runs workflows from .github/workflows, so this file is inactive.
+# README.md in this folder lists what must exist before it can be used.
+name: Deploy to Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # exchanged for short-lived Google Cloud credentials
+
+env:
+  PROJECT_ID: your-project-id
+  REGION: europe-west2
+  REGISTRY: europe-west2-docker.pkg.dev/your-project-id/vibriq
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/000000000000/locations/global/workloadIdentityPools/github/providers/vibriq
+          service_account: vibriq-deployer@your-project-id.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build and push images
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          for service in backend dashboard; do
+            docker build --tag "${REGISTRY}/${service}:${GITHUB_SHA}" "${service}"
+            docker push "${REGISTRY}/${service}:${GITHUB_SHA}"
+          done
+
+      # Analysis runs after the upload response, so the CPU must stay allocated between
+      # requests. In-flight work is tracked per process, so there is one instance.
+      - name: Deploy the backend
+        run: |
+          gcloud run deploy vibriq-backend \
+            --project "${PROJECT_ID}" --region "${REGION}" \
+            --image "${REGISTRY}/backend:${GITHUB_SHA}" --port 8000 \
+            --service-account "vibriq-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --set-secrets "VIBRIQ_UPLOAD_KEY=vibriq-upload-key:latest,VIBRIQ_DASHBOARD_KEY=vibriq-dashboard-key:latest" \
+            --min-instances 1 --max-instances 1 --no-cpu-throttling \
+            --allow-unauthenticated
+
+      # The dashboard has no login of its own, so Cloud Run IAM controls access to it.
+      - name: Deploy the dashboard
+        run: |
+          backend_url="$(gcloud run services describe vibriq-backend \
+            --project "${PROJECT_ID}" --region "${REGION}" --format 'value(status.url)')"
+          gcloud run deploy vibriq-dashboard \
+            --project "${PROJECT_ID}" --region "${REGION}" \
+            --image "${REGISTRY}/dashboard:${GITHUB_SHA}" \
+            --service-account "vibriq-dashboard@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --set-env-vars "BACKEND_URL=${backend_url}" \
+            --set-secrets "VIBRIQ_DASHBOARD_KEY=vibriq-dashboard-key:latest" \
+            --no-allow-unauthenticated
