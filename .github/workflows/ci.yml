@@ -21,6 +21,15 @@ jobs:
     name: Backend
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd "pg_isready --host=127.0.0.1" --health-interval 5s --health-retries 10
+    env:
+      VIBRIQ_TEST_DATABASE_URL: postgresql+psycopg://postgres@localhost:5432/postgres
     defaults:
       run:
         working-directory: backend
@@ -36,7 +45,11 @@ jobs:
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync mypy
       - run: uv run --no-sync pytest
-      - run: uvx bandit@1.9.4 --quiet --recursive app scripts
+      - run: uvx bandit@1.9.4 --quiet --recursive app migrations scripts
+      - name: Check the locked packages for known vulnerabilities
+        run: |
+          uv export --locked --no-emit-project --quiet --output-file "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --disable-pip --require-hashes
 
   dashboard:
     name: Dashboard
@@ -80,6 +93,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+      - run: flutter build apk --debug --dart-define VIBRIQ_API_BASE=http://10.0.2.2:8000
 
   security:
     name: Security
@@ -107,18 +121,26 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.14.0
-      - name: Generate keys for this run
+      - name: Generate passwords for this run
         run: |
           {
-            echo "VIBRIQ_UPLOAD_KEY=$(openssl rand -hex 32)"
-            echo "VIBRIQ_DASHBOARD_KEY=$(openssl rand -hex 32)"
+            echo "VIBRIQ_DB_PASSWORD=$(openssl rand -hex 24)"
+            echo "VIBRIQ_PASSWORD=$(openssl rand -hex 24)"
           } >> "$GITHUB_ENV"
-      - run: docker compose up --build --wait --wait-timeout 180
-      - name: Send a synthetic recording through the running containers
+      - run: docker compose up --build --wait --wait-timeout 240 dashboard
+      - name: Create the demonstration user
         run: |
-          uv run --project backend backend/scripts/simulate_test_rig.py --freq 3.5
-          curl --fail --silent http://localhost:8080/api/dashboard \
-            | jq --exit-status '.trips["test-bridge"][0].peakFreqHz == 3.5'
+          echo "$VIBRIQ_PASSWORD" |
+            docker compose exec --no-TTY backend python -m app.manage demo --password-stdin
+      - name: Follow a recording from sign-in to the dashboard
+        run: uv run --project backend backend/scripts/simulate_test_rig.py --freq 3.5
+      - name: Check it in the dashboard
+        run: dashboard/scripts/check-stack.sh
+      - name: Restart the containers and check that the result is still there
+        run: |
+          docker compose down
+          docker compose up --wait --wait-timeout 240 dashboard
+          dashboard/scripts/check-stack.sh
       # Vulnerabilities without a fix are printed but do not fail the job.
       - name: Scan the images
         run: |
@@ -126,9 +148,11 @@ jobs:
             docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume trivy-cache:/root/.cache "$TRIVY" image --severity HIGH,CRITICAL "$@"
           }
-          for image in $(docker compose config --images); do
+          for image in vibriq-backend vibriq-dashboard; do
             scan "$image"
             scan --ignore-unfixed --exit-code 1 --quiet "$image"
           done
+          # Built by the PostgreSQL project, so its findings are listed for information.
+          scan "$(docker compose config --format json | jq --raw-output .services.db.image)"
       - if: failure()
         run: docker compose logs
