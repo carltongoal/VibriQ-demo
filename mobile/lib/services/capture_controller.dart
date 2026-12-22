@@ -101,10 +101,33 @@ class CaptureController extends ChangeNotifier {
     }
   }
 
+  /// Discards the recording. Nothing is uploaded.
+  void cancel() {
+    if (!isRecording) return;
+    _stopSensor();
+    remainingSeconds = recordDuration.inSeconds;
+    _setPhase(CapturePhase.idle);
+  }
+
+  /// Called when the app leaves the screen. The phone then stops or slows its sensors, so the
+  /// rest of the recording would be missing.
+  void interrupt() {
+    if (!isRecording) return;
+    _stopSensor();
+    _fail(
+      'The recording stopped because VibriQ left the screen. Nothing was uploaded.',
+    );
+  }
+
   void _sensorFailed() {
+    if (!isRecording) return;
+    _stopSensor();
+    _fail('This device has no usable accelerometer.');
+  }
+
+  void _stopSensor() {
     _countdown?.cancel();
     _sensor.stop();
-    _fail('This device has no usable accelerometer.');
   }
 
   void _fail(String message) {
@@ -120,8 +143,7 @@ class CaptureController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _countdown?.cancel();
-    _sensor.stop();
+    _stopSensor();
     super.dispose();
   }
 }

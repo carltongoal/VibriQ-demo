@@ -16,11 +16,14 @@ import 'package:vibriq/services/upload_service.dart';
 
 void main() {
   late StreamController<AccelerometerEvent> events;
+  late int uploads;
 
   Future<void> pumpApp(
     WidgetTester tester,
-    Map<String, Object?> outcome,
-  ) async {
+    Map<String, Object?> outcome, {
+    int uploadStatus = 200,
+  }) async {
+    uploads = 0;
     // Created here so that it runs on the test's fake clock.
     events = StreamController<AccelerometerEvent>();
     // A phone's width, and tall enough to show the whole page without scrolling.
@@ -42,7 +45,9 @@ void main() {
           ...request.method == 'POST' ? {'status': 'processing'} : outcome,
         },
       };
-      return http.Response(jsonEncode(body), 200);
+      final isUpload = request.url.path.endsWith('/recordings');
+      if (isUpload) uploads++;
+      return http.Response(jsonEncode(body), isUpload ? uploadStatus : 200);
     });
     FlutterSecureStorage.setMockInitialValues({'session_token': 'token'});
     final api = ApiClient(apiBase: 'https://example.test', client: client);
@@ -101,6 +106,49 @@ void main() {
     expect(find.text('Too short'), findsOneWidget);
     expect(find.text('No measurement'), findsOneWidget);
     expect(find.text('Start Capture'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled recording is not uploaded', (tester) async {
+    await pumpApp(tester, {});
+    await captureFor(tester, 3);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(events.hasListener, isFalse);
+    expect(uploads, 0);
+    expect(find.text('Start Capture'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+  });
+
+  testWidgets('leaving the app stops the recording and says so', (
+    tester,
+  ) async {
+    await pumpApp(tester, {});
+    await captureFor(tester, 3);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(tester);
+    expect(events.hasListener, isFalse);
+    expect(uploads, 0);
+    expect(find.textContaining('left the screen'), findsOneWidget);
+  });
+
+  testWidgets('a session that ended during the recording leads to sign-in', (
+    tester,
+  ) async {
+    await pumpApp(tester, {}, uploadStatus: 401);
+    await captureFor(tester, 30);
+    await settle(tester);
+    expect(uploads, 1);
+    expect(find.textContaining('session has ended'), findsOneWidget);
+    expect(find.text('Start Capture'), findsNothing);
   });
 
   testWidgets('a missing accelerometer ends the capture', (tester) async {

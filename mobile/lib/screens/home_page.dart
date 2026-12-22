@@ -27,6 +27,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   late final CaptureController _controller;
+  late final AppLifecycleListener _lifecycle;
   late final AnimationController _cardAnimation;
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
@@ -37,6 +38,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _controller = widget.createController()..addListener(_onChange);
+    _lifecycle = AppLifecycleListener(onHide: _controller.interrupt);
     _cardAnimation = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
@@ -57,6 +59,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _controller.dispose();
     _cardAnimation.dispose();
     _recordingAnimation.dispose();
@@ -166,6 +169,13 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 24),
           CaptureButton(controller: _controller),
+          if (_controller.isRecording)
+            Center(
+              child: TextButton(
+                onPressed: _controller.cancel,
+                child: const Text('Cancel'),
+              ),
+            ),
           const SizedBox(height: 18),
           Text(
             _footer,
