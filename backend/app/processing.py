@@ -3,12 +3,14 @@
 import logging
 import math
 import time
+from uuid import UUID
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import storage
 from app.config import Settings
 from app.ml_engine import AnomalyScorer
+from app.schemas import ResultStatus
 from app.spectral import (
     FloatArray,
     Measurement,
@@ -70,7 +72,7 @@ def analyse_recording(samples: FloatArray, settings: Settings) -> Measurement:
 
 
 def process_recording(
-    result_id: str,
+    result_id: UUID,
     samples: FloatArray,
     sessions: sessionmaker[Session],
     settings: Settings,
@@ -89,11 +91,13 @@ def process_recording(
             storage.complete_result(db, result_id, measurement, score, settings, elapsed_ms())
     except UnusableRecordingError as e:
         with sessions.begin() as db:
-            storage.reject_result(db, result_id, str(e), elapsed_ms())
+            storage.close_result(db, result_id, ResultStatus.REJECTED, str(e), elapsed_ms())
     except Exception:
         logger.exception("Processing failed for result %s", result_id)
         with sessions.begin() as db:
-            storage.fail_result(db, result_id, elapsed_ms())
+            storage.close_result(
+                db, result_id, ResultStatus.FAILED, "Processing failed", elapsed_ms()
+            )
 
 
 def _score(measurement: Measurement, scorer: AnomalyScorer | None) -> float | None:

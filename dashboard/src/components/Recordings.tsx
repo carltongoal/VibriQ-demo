@@ -53,7 +53,7 @@ export function Recordings({ results, siteNames, selectedId, onSelect }: Recordi
                 className={result.id === selectedId ? 'selected' : undefined}
                 onClick={select}
               >
-                {siteNames && <td>{siteNames.get(result.bridgeId) ?? result.bridgeId}</td>}
+                {siteNames && <td>{siteNames.get(result.siteId) ?? result.siteId}</td>}
                 <td className="time">
                   {select ? (
                     <button type="button" aria-pressed={result.id === selectedId}>

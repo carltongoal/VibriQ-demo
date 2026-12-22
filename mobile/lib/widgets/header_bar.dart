@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../services/capture_controller.dart';
-
 class HeaderBar extends StatelessWidget {
-  final CaptureController controller;
+  final String subtitle;
 
-  const HeaderBar({super.key, required this.controller});
+  /// Null while signing out is not possible.
+  final VoidCallback? onSignOut;
+
+  /// Whether a user is signed in.
+  final bool showSignOut;
+
+  const HeaderBar({
+    super.key,
+    required this.subtitle,
+    this.onSignOut,
+    this.showSignOut = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -35,24 +44,33 @@ class HeaderBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'VibriQ',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.4,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'VibriQ',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.4,
+                ),
               ),
-            ),
-            Text(
-              controller.target.name,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.7),
+              Text(
+                subtitle,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        if (showSignOut)
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: onSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 20),
+          ),
       ],
     );
   }

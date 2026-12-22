@@ -1,26 +1,29 @@
 @import '@fontsource-variable/ibm-plex-sans';
 
 :root {
-  --surface: #faf9f6;
-  --surface-raised: #fff;
-  --surface-sunken: #f1efe9;
-  --surface-selected: #e8eef5;
-  --surface-alert: #fbeee7;
+  color-scheme: dark;
 
-  --ink: #23272b;
-  --ink-soft: #565d63;
-  --ink-faint: #666d72;
-  --ink-disabled: #a5a49e;
+  --surface: #000;
+  --surface-raised: #0f1215;
+  --surface-sunken: #0b0e11;
+  --surface-selected: #10243b;
+  --surface-alert: #2b140a;
 
-  --line: #e2e0da;
-  --line-strong: #c4c3bd;
+  --ink: #f1f3f5;
+  --ink-soft: #a9b0b7;
+  --ink-faint: #8b939b;
+  --ink-disabled: #596067;
 
-  /* Blue is for data and controls. Rust is only for alerts and failures. */
-  --accent: #1d5fa8;
-  --alert: #b5471b;
-  --alert-ink: #7a2f10;
+  --line: #1c2126;
+  --line-strong: #353c43;
 
-  --gutter: 32px;
+  /* Blue is for data and controls, and gold for averages. Orange is only for alerts and failures. */
+  --accent: #4d9fff;
+  --mean: #e3bd5b;
+  --alert: #ff8748;
+  --alert-ink: #ffb58f;
+
+  --gutter: 28px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -61,7 +64,7 @@ ul {
 }
 
 h1 {
-  font-size: 42px;
+  font-size: 34px;
   font-weight: 300;
   line-height: 1.08;
   letter-spacing: -0.022em;
@@ -131,7 +134,7 @@ svg {
 }
 
 .value {
-  font-size: 32px;
+  font-size: 27px;
   font-weight: 300;
   line-height: 1.25;
   letter-spacing: -0.02em;

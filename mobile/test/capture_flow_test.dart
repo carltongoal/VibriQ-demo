@@ -2,19 +2,25 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:vibriq/main.dart';
+import 'package:vibriq/services/api_client.dart';
 import 'package:vibriq/services/capture_controller.dart';
 import 'package:vibriq/services/sensor_service.dart';
+import 'package:vibriq/services/session_controller.dart';
 import 'package:vibriq/services/upload_service.dart';
 
 void main() {
   late StreamController<AccelerometerEvent> events;
 
-  Future<void> pumpApp(WidgetTester tester, Map<String, Object?> outcome) {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    Map<String, Object?> outcome,
+  ) async {
     // Created here so that it runs on the test's fake clock.
     events = StreamController<AccelerometerEvent>();
     // A phone's width, and tall enough to show the whole page without scrolling.
@@ -22,23 +28,36 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final client = MockClient((request) async {
-      final body = request.method == 'POST'
-          ? {'status': 'processing'}
-          : outcome;
-      return http.Response(jsonEncode({'id': 'abc', ...body}), 200);
+      final body = switch (request.url.path) {
+        '/api/sites' => [
+          {
+            'id': 'test-rig',
+            'name': 'Test Rig',
+            'location': 'Workshop',
+            'role': 'operator',
+          },
+        ],
+        _ => {
+          'id': 'abc',
+          ...request.method == 'POST' ? {'status': 'processing'} : outcome,
+        },
+      };
+      return http.Response(jsonEncode(body), 200);
     });
-    return tester.pumpWidget(
+    FlutterSecureStorage.setMockInitialValues({'session_token': 'token'});
+    final api = ApiClient(apiBase: 'https://example.test', client: client);
+    await tester.pumpWidget(
       VibriQApp(
-        createController: () => CaptureController(
+        session: SessionController(api: api),
+        createController: (sites) => CaptureController(
+          sites: sites,
           sensor: SensorService(openStream: () => events.stream),
-          uploader: UploadService(
-            apiBase: 'https://example.test',
-            uploadKey: 'k',
-            client: client,
-          ),
+          uploader: UploadService(api),
         ),
       ),
     );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   }
 
   Future<void> captureFor(WidgetTester tester, int seconds) async {

@@ -1,36 +1,26 @@
 # VibriQ mobile app
 
-Records 30 seconds of acceleration, uploads it and shows the server's result.
+Signs in, records 30 seconds of acceleration, uploads it and shows the server's result.
 
-## Build
+## Run
 
-The platform folders are generated, not stored. With Flutter 3.38 or later, run this once in the `mobile` folder:
-
-```
-flutter create --platforms android,ios --project-name vibriq --org com.example .
-```
-
-Delete the generated `test/widget_test.dart`, which tests Flutter's template app and does not compile here. Then add to the generated projects:
-
-- **Android**, for release builds: `<uses-permission android:name="android.permission.INTERNET"/>` in `android/app/src/main/AndroidManifest.xml`.
-- **iOS**: an `NSMotionUsageDescription` entry in `ios/Runner/Info.plist`. Without it, iOS closes the app when it reads the sensor.
-
-Create `config.json`, which Git ignores:
+This needs Flutter 3.38 or later and a running backend. Create `config.json`, which Git ignores:
 
 ```json
-{
-  "VIBRIQ_API_BASE": "http://10.0.2.2:8000",
-  "VIBRIQ_UPLOAD_KEY": "the backend's upload key"
-}
+{ "VIBRIQ_API_BASE": "http://10.0.2.2:8000" }
 ```
 
-`10.0.2.2` is the host machine as seen from the Android emulator. Use HTTPS for anything other than local testing.
+`10.0.2.2` is the host machine as seen from the Android emulator. Release builds accept only an HTTPS address.
 
 ```
 flutter run --dart-define-from-file=config.json
 ```
 
-The backend accepts the upload key only for uploads and for reading a result by its random id.
+Sign in with an account that is an operator of at least one site, such as the [demo account](../README.md#getting-started).
+
+## Session
+
+The app contains no key or password. Signing in returns a session token, which is stored in the Android Keystore or iOS Keychain and left out of device backups. Signing out revokes it on the server and removes it from the phone. If the server refuses the token, the app returns to the sign-in page.
 
 ## Sampling
 
@@ -41,4 +31,7 @@ The app asks for a reading every 10 ms. Android and iOS treat this as a request,
 ```
 flutter analyze
 flutter test
+flutter build apk --debug --dart-define-from-file=config.json
 ```
+
+The release build is unsigned. Add a signing configuration and an application id of your own before distributing it.

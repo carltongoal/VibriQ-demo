@@ -2,8 +2,9 @@
 
 from datetime import datetime
 from enum import StrEnum
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic.alias_generators import to_camel
 
 
@@ -25,28 +26,64 @@ class ResultStatus(StrEnum):
     FAILED = "failed"  # a fault on the server
 
 
-class BridgeStatus(StrEnum):
+class SiteStatus(StrEnum):
     UNASSESSED = "UNASSESSED"  # no measurement yet, or no alert rule applied
     OK = "OK"
     WARNING = "WARNING"
+
+
+class SiteRole(StrEnum):
+    VIEWER = "viewer"  # can read the site
+    OPERATOR = "operator"  # can also upload recordings
 
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
 
-class Bridge(ApiModel):
+class Credentials(ApiModel):
+    email: str = Field(max_length=254)
+    password: SecretStr = Field(max_length=128)
+
+
+class User(ApiModel):
+    id: UUID
+    email: str
+
+
+class MobileSession(ApiModel):
+    token: str
+    expires_at: datetime
+    user: User
+
+
+class WebSession(ApiModel):
+    """The session itself is in a cookie that scripts cannot read."""
+
+    csrf_token: str | None  # None for the mobile app, which does not need one
+    expires_at: datetime
+    user: User
+
+
+class SiteAccess(ApiModel):
+    id: str
+    name: str
+    location: str
+    role: SiteRole
+
+
+class Site(ApiModel):
     id: str
     name: str
     location: str
     baseline_freq_hz: float | None
-    status: BridgeStatus
+    status: SiteStatus
     last_update: datetime | None
 
 
 class ProcessingResult(ApiModel):
-    id: str
-    bridge_id: str
+    id: UUID
+    site_id: str
     timestamp: datetime
     status: ResultStatus
     detail: str | None
@@ -56,9 +93,9 @@ class ProcessingResult(ApiModel):
     processing_time_ms: float | None
 
 
-class TripData(ApiModel):
-    id: str
-    bridge_id: str
+class Measurement(ApiModel):
+    id: UUID
+    site_id: str
     timestamp: datetime
     peak_freq_hz: float
     peak_power: float
@@ -69,7 +106,8 @@ class TripData(ApiModel):
 
 class Alert(ApiModel):
     id: int
-    bridge_id: str
+    measurement_id: UUID
+    site_id: str
     timestamp: datetime
     type: str
     message: str
@@ -82,7 +120,7 @@ class SystemStatus(ApiModel):
 
 
 class DashboardResponse(ApiModel):
-    bridges: list[Bridge]
-    trips: dict[str, list[TripData]]
+    sites: list[Site]
+    measurements: dict[str, list[Measurement]]
     alerts: dict[str, list[Alert]]
     system_status: SystemStatus

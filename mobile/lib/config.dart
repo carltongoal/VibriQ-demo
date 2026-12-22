@@ -1,11 +1,6 @@
-/// Build-time settings, supplied with `--dart-define-from-file=config.json`.
-///
-/// The upload key is compiled into the app and can be extracted from it, so it is not a
-/// secret. The backend accepts it only for uploads and for reading an upload's result.
-library;
-
+/// The backend's address, supplied with `--dart-define-from-file=config.json`. The app
+/// contains no key or password: users sign in, and only their session is stored.
 const apiBase = String.fromEnvironment('VIBRIQ_API_BASE');
-const uploadKey = String.fromEnvironment('VIBRIQ_UPLOAD_KEY');
 
 const recordDuration = Duration(seconds: 30);
 
