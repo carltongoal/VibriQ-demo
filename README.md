@@ -6,6 +6,8 @@ A structure's natural frequencies depend on its stiffness and mass, so a lasting
 
 <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="100%">
 
+*The dashboard set up for the Nancy Rothwell Building at the University of Manchester, with simulated readings.*
+
 ## Scope
 
 This repository contains a selected implementation of VibriQ's full-stack architecture, including mobile data acquisition, backend processing, persistent storage, authentication and dashboard visualisation. Proprietary analytical methods, trained models and commercial datasets are maintained separately. The signal processing here uses standard methods, and the PyTorch interface is generic.
@@ -60,7 +62,7 @@ docker compose exec backend python -m app.manage demo
 
 The second command creates two example sites and the account `demo@example.com`, and asks you to choose its password. Sign in at http://localhost:8080. The API documentation is at http://localhost:8000/docs.
 
-The dashboard can also show simulated data without an account.
+The dashboard also has a demo that needs no account.
 
 ### Without Docker
 

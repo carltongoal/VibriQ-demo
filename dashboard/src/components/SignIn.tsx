@@ -13,10 +13,10 @@ function explain(error: unknown): string {
 interface SignInProps {
   notice: string | null;
   onSignIn: (email: string, password: string) => Promise<void>;
-  onViewSample: () => void;
+  onViewDemo: () => void;
 }
 
-export function SignIn({ notice, onSignIn, onViewSample }: SignInProps) {
+export function SignIn({ notice, onSignIn, onViewDemo }: SignInProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,8 +77,8 @@ export function SignIn({ notice, onSignIn, onViewSample }: SignInProps) {
         </button>
         <p className="quiet">
           No account?{' '}
-          <button type="button" className="link" onClick={onViewSample}>
-            View sample data
+          <button type="button" className="link" onClick={onViewDemo}>
+            View demo
           </button>
         </p>
       </form>
