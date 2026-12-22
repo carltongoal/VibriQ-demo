@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["127.0.0.1:5432:5432"]
@@ -129,31 +129,48 @@ jobs:
             echo "VIBRIQ_PASSWORD=$(openssl rand -hex 24)"
           } >> "$GITHUB_ENV"
       - run: docker compose up --build --wait --wait-timeout 240 dashboard
-      - name: Create the demonstration user
+      - name: Create the demonstration user, and a site that user cannot see
         run: |
           echo "$VIBRIQ_PASSWORD" |
             docker compose exec --no-TTY backend python -m app.manage demo --password-stdin
+          docker compose exec --no-TTY backend python -m app.manage create-site private "Private Site"
       - name: Follow a recording from sign-in to the dashboard
         run: uv run --project backend backend/scripts/simulate_test_rig.py --freq 3.5
-      - name: Check it in the dashboard
+      - name: Check it through the dashboard's API
         run: dashboard/scripts/check-stack.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Check it in a browser
+        working-directory: dashboard
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:e2e
       - name: Restart the containers and check that the result is still there
         run: |
           docker compose down
           docker compose up --wait --wait-timeout 240 dashboard
           dashboard/scripts/check-stack.sh
-      # Vulnerabilities without a fix are printed but do not fail the job.
+          npm --prefix dashboard run test:e2e
+      # Everything found is printed. The job fails on a vulnerability that has a fix, unless
+      # .trivyignore.yaml gives the reason for accepting it and the date that ends. The check
+      # leaves out gosu, which the PostgreSQL image uses to change user when it starts as root.
+      # Compose starts it as postgres without any capabilities, so gosu never runs.
       - name: Scan the images
         run: |
           scan() {
             docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock \
-              --volume trivy-cache:/root/.cache "$TRIVY" image --severity HIGH,CRITICAL "$@"
+              --volume trivy-cache:/root/.cache --volume "$PWD/.trivyignore.yaml:/ignore.yaml:ro" \
+              "$TRIVY" image --severity HIGH,CRITICAL "$@"
           }
-          for image in vibriq-backend vibriq-dashboard; do
+          database="$(docker compose config --format json | jq --raw-output .services.db.image)"
+          for image in vibriq-backend vibriq-dashboard "$database"; do
             scan "$image"
-            scan --ignore-unfixed --exit-code 1 --quiet "$image"
+            scan --ignore-unfixed --ignorefile /ignore.yaml --skip-files usr/local/bin/gosu \
+              --exit-code 1 --quiet "$image"
           done
-          # Built by the PostgreSQL project, so its findings are listed for information.
-          scan "$(docker compose config --format json | jq --raw-output .services.db.image)"
       - if: failure()
         run: docker compose logs

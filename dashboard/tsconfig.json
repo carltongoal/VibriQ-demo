@@ -17,5 +17,13 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "server.js", "vite.config.ts", "eslint.config.js"]
+  "include": [
+    "src",
+    "test",
+    "e2e",
+    "playwright.config.ts",
+    "server.js",
+    "vite.config.ts",
+    "eslint.config.js"
+  ]
 }
