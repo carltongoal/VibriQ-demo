@@ -101,7 +101,7 @@ test('a site without measurements shows no values', async () => {
   expect(screen.getByText('Latest peak').parentElement?.textContent).toContain('—');
 });
 
-test('an unavailable backend shows an error and never sample data', async () => {
+test('an unavailable backend shows an error and never the demo', async () => {
   respondWithFailure();
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toContain('502');
@@ -122,18 +122,16 @@ test('a later failure keeps the last data and marks it as such', async () => {
   expect(screen.getByText(rejected.detail ?? '')).toBeTruthy();
 });
 
-test('sample data is shown only on request and is labelled', async () => {
+test('the demo opens only on request and is kept apart from live data', async () => {
   respond([]);
   render(<App />);
   await screen.findByText('Connected');
-  fireEvent.click(screen.getByRole('button', { name: 'View sample data' }));
-  expect(screen.getByRole('status').textContent).toContain('not measurements');
-  expect(screen.getAllByRole('button', { name: /Nancy Rothwell Building/ }).length).toBeGreaterThan(
-    0,
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'View demo' }));
+  expect(screen.getByRole('heading', { name: 'Nancy Rothwell Building' })).toBeTruthy();
+  expect(screen.getByText('Demo')).toBeTruthy();
   expect(screen.queryByText('Connected')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Return to live data' }));
-  expect(screen.queryAllByText(/Nancy Rothwell Building/)).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
+  expect(screen.queryAllByText('Nancy Rothwell Building')).toHaveLength(0);
 });
 
 const HOUR_MS = 3_600_000;

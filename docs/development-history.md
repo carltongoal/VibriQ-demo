@@ -15,4 +15,4 @@ Authentication, site permissions and PostgreSQL storage were written for this ve
 
 ## Authorship
 
-VibriQ was conceived, directed and developed by Jake Sadan. Cursor and Claude were used as AI-assisted development tools.
+VibriQ was conceived, directed and developed by the owner of this repository. Cursor and Claude were used as AI-assisted development tools.
