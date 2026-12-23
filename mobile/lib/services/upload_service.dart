@@ -21,6 +21,7 @@ class UploadService {
       '/api/sites/${Uri.encodeComponent(siteId)}/recordings',
       (url) => http.MultipartRequest('POST', url)
         ..fields['recording_id'] = recording.id
+        ..fields['recorded_at'] = recording.recordedAt.toIso8601String()
         ..files.add(
           http.MultipartFile.fromBytes(
             'file',

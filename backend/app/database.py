@@ -128,7 +128,8 @@ class ResultRow(Base):
     uploaded_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
-    timestamp: Mapped[datetime]
+    timestamp: Mapped[datetime]  # Server receipt time, including for older clients.
+    recorded_at: Mapped[datetime | None]
     status: Mapped[str]
     detail: Mapped[str | None]
     anomaly_score: Mapped[float | None]

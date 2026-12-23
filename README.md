@@ -1,16 +1,40 @@
 # VibriQ
 
-VibriQ measures how structures vibrate, using the accelerometer in a phone. A Flutter app records the vibration, a FastAPI backend estimates the dominant frequency, and a React dashboard shows engineers how it changes over time.
+VibriQ automates vibration monitoring from phone accelerometer recordings. It checks the signal quality, estimates the dominant frequency and flags changes from a site's baseline for engineering review. The dashboard shows how each reading compares with the previous week.
+
+**[Explore the monitoring workflow](#automated-monitoring-and-machine-learning)** · **[ML integration](#machine-learning-integration)** · **[Check the estimator](#checking-the-estimates)**
 
 | Dashboard | Mobile app |
 |---|---|
 | <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="520"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="231"> |
 
-*The dashboard set up for the Nancy Rothwell Building at the University of Manchester, with simulated readings.*
+*The dashboard set up for the Nancy Rothwell Building at the University of Manchester, with simulated readings. The screenshot predates the interactive 1% alert example.*
+
+## Automated monitoring and machine learning
+
+An engineer records 30 seconds of vibration in the Flutter app. From there, the FastAPI backend handles quality checks, frequency estimation and any configured alerts. The React dashboard refreshes every five seconds. A rejected recording carries a reason so the engineer can decide whether to repeat it.
+
+- **Baseline alerts.** Open **View demo** and select a frequency alert to inspect the reading on the chart. The simulated site flags changes greater than 1% in either direction. This is an illustrative rule. Live sites need a baseline and a configured `VIBRIQ_FREQUENCY_ALERT_RATIO` to use it.
+- **Trend analysis.** The graph and summary use the mean of all accepted readings in the seven days ending at each point, including readings outside the 100 shown. New phone uploads carry the first sensor timestamp in UTC. The upload log uses server receipt time, which also serves as the fallback for older clients.
+
+### Machine learning integration
+
+VibriQ separates **frequency tracking** from **anomaly scoring**. The dashboard demo uses a fixed baseline rule. An optional PyTorch integration lets a deployment score unusual combinations of peak frequency and signal-to-noise ratio (SNR). This repository includes the integration and its tests. Model definitions, trained weights and training data are excluded.
+
+| Stage | What happens |
+|---|---|
+| [Quality checks](backend/app/processing.py) | A recording must pass the sampling and signal checks before it can be scored. |
+| [Scoring interface](backend/app/ml_engine.py) | The backend passes peak frequency in Hz and SNR in dB to an external model in inference mode. It expects one finite score per accepted recording. |
+| [Alert logic](backend/app/storage.py) | A score above the configured threshold creates an anomaly alert. A separate rule compares the frequency with the site baseline. |
+| [Dashboard](dashboard/src/components/SiteView.tsx) | Engineers can inspect the reading behind an alert. A missing or invalid score appears as unscored, so the measured frequency remains available. |
+
+A deployment supplies a trusted model factory and weights through `VIBRIQ_MODEL_FACTORY` and `VIBRIQ_MODEL_WEIGHTS`. Set `VIBRIQ_ANOMALY_THRESHOLD` to enable score-based alerts. One scorer serves the deployment and receives one reading at a time. The seven-day trend is calculated separately.
+
+The [integration tests](backend/tests/test_uploads.py) use controlled scores to check alert thresholds and failure handling. They establish how the software handles a score. Assessing a model's accuracy would require independent validation on representative recordings.
 
 ## The engineering problem
 
-A structure's natural frequencies depend on its stiffness and mass. If a frequency drifts and stays there, one of the two has probably changed, so tracking it can prompt an inspection before anything is visible.
+A structure's natural frequencies depend on its stiffness and mass. A persistent shift in a measured peak can prompt investigation. Footfall or machinery can also dominate the signal, so a peak alone cannot establish a natural frequency or diagnose damage.
 
 The changes that matter are small, often a few per cent, and temperature, occupancy and wind cause changes of a similar size. One measurement therefore says little, and engineers need many comparable ones. Permanent sensors provide them but are costly to install. A phone is cheap and already on site, but it was not designed as a measuring instrument, and its errors can look like real changes in the structure.
 
@@ -38,7 +62,7 @@ The noise is 0.01 m/s² on each axis. All 600 recordings with a fault, such as a
 
 ## Scope
 
-This repository contains a selected implementation of VibriQ's full-stack architecture, including mobile data acquisition, backend processing, persistent storage, authentication and dashboard visualisation. Proprietary analytical methods, trained models and commercial datasets are maintained separately. The signal processing here uses standard methods, and the PyTorch interface is generic.
+This portfolio version includes the mobile app, backend, database and dashboard. It uses standard signal processing and synthetic examples. The evaluation measures estimator performance on known signals. Accuracy on a physical structure would require comparison with an independent reference instrument.
 
 ## Architecture
 
@@ -129,7 +153,7 @@ There is no public registration. `python -m app.manage --help` lists the command
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-The backend tests run on PostgreSQL. Set `VIBRIQ_TEST_DATABASE_URL` to a server where the role may create databases, such as the one that Compose starts. The tests apply the migrations to a temporary database and remove it afterwards. The model tests and type checks need `uv sync --extra ml`.
+The backend tests run on PostgreSQL. Set `VIBRIQ_TEST_DATABASE_URL` to a server where the role may create databases, such as the one that Compose starts. The tests apply the migrations to a temporary database and remove it afterwards. The scoring interface tests and type checks need `uv sync --extra ml`.
 
 [CI](.github/workflows/ci.yml) runs these checks, builds the Android app and both images, follows a recording from sign-in to the dashboard, restarts the containers to confirm that the data persists, and scans for secrets and known vulnerabilities.
 
@@ -139,7 +163,9 @@ The [Cloud Run example](infra/cloud-run) covers Cloud SQL, database migrations, 
 
 ## Authorship
 
-VibriQ was conceived, directed and developed by the owner of this repository. Cursor and Claude were used as AI-assisted development tools. See the [development history](docs/development-history.md).
+I started VibriQ while studying civil engineering at the University of Manchester. I wanted to find out how much an engineer could learn about vibration using a phone already on site.
+
+I used Cursor, Claude and Codex to assist development. The [agent instructions](AGENTS.md) specify which engineering claims to avoid and the [evaluation workflow](.claude/skills/evaluate-estimator/SKILL.md) checks changes against known signals and faulty recordings. See the [development history](docs/development-history.md).
 
 ## Licence
 

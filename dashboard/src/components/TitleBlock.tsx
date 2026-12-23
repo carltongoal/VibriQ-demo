@@ -56,7 +56,7 @@ export function TitleBlock(props: TitleBlockProps) {
           {!system ? 'Unknown' : system.scoringEnabled ? 'On' : 'Off'}
         </Row>
         <div>
-          <dt>Last recording</dt>
+          <dt>{title === 'Fleet' ? 'Last upload' : 'Last recording'}</dt>
           <dd>{lastRecording ? formatFull(lastRecording) : 'None'}</dd>
         </div>
       </dl>

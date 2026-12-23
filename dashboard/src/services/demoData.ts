@@ -1,3 +1,4 @@
+import { formatChange } from '../format';
 import type { DashboardData, Measurement, ProcessingResult, Site } from '../types';
 
 const HOUR_MS = 3_600_000;
@@ -5,6 +6,7 @@ const SEED = 33;
 
 const SITE_ID = 'nancy-rothwell';
 const BASELINE_HZ = 1.492;
+const DEMO_LIMIT = 0.01;
 const TYPICAL_HZ = 1.489;
 const TYPICAL_SNR_DB = 19;
 const DAYS = 31;
@@ -66,12 +68,26 @@ function simulate(normal: () => number): Measurement[] {
 /** Simulated readings for the demo, which needs no account. */
 export function createDemoData(): DashboardData {
   const measurements = simulate(seededNormal(SEED));
+  const outsideLimit = (reading: Measurement) =>
+    Math.abs(reading.peakFreqHz / BASELINE_HZ - 1) > DEMO_LIMIT;
+  const latest = measurements.at(-1);
+  const alerts = measurements
+    .filter(outsideLimit)
+    .reverse()
+    .map((reading, index) => ({
+      id: index + 1,
+      measurementId: reading.id,
+      siteId: SITE_ID,
+      timestamp: reading.timestamp,
+      type: 'frequency_deviation',
+      message: `${formatChange(reading.peakFreqHz, BASELINE_HZ)} from baseline (demo limit ±1%)`,
+    }));
   const site: Site = {
     id: SITE_ID,
     name: 'Nancy Rothwell Building',
     location: 'University of Manchester',
     baselineFreqHz: BASELINE_HZ,
-    status: 'OK',
+    status: !latest ? 'UNASSESSED' : outsideLimit(latest) ? 'WARNING' : 'OK',
     lastUpdate: measurements.at(-1)?.timestamp ?? null,
   };
   const results = [
@@ -101,7 +117,7 @@ export function createDemoData(): DashboardData {
   return {
     sites: [site],
     measurements: { [SITE_ID]: measurements },
-    alerts: { [SITE_ID]: [] },
+    alerts: { [SITE_ID]: alerts },
     results: results.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     systemStatus: { processingCount: 0, scoringEnabled: false, anomalyThreshold: null },
   };

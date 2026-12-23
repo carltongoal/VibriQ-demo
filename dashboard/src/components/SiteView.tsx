@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Sparkline } from '../chart/Sparkline';
 import { ChartControls, chartMargin, Overview, TrendChart } from '../chart/TrendChart';
-import { DAY, meanSince, summarise, timeOf } from '../chart/scales';
+import { summarise, weeklyMean } from '../chart/scales';
 import { useTimeline } from '../chart/useTimeline';
 import { useWidth } from '../chart/useWidth';
 import {
@@ -66,7 +66,7 @@ export function SiteView(props: SiteViewProps) {
       ? measurements.reduce((sum, measurement) => sum + measurement.snrDb, 0) / measurements.length
       : null;
   const alertIds = new Set(alerts.map((alert) => alert.measurementId));
-  const lastWeek = latest && meanSince(measurements, timeOf(latest) - 7 * DAY);
+  const lastWeek = latest && weeklyMean(measurements, latest);
   const summary = summarise(timeline.visible);
   const scores = new Map(
     results.flatMap(({ id, anomalyScore }) =>
@@ -175,6 +175,9 @@ export function SiteView(props: SiteViewProps) {
           <h2 id="alerts">
             Alerts {alerts.length > 0 && <span className="alert-count">{alerts.length}</span>}
           </h2>
+          {alerts.length > 0 && (
+            <p className="quiet">Flags describe readings, not the condition of the structure.</p>
+          )}
           {alerts.length > 0 ? (
             <ol className="alerts">
               {alerts.slice(0, ALERTS_SHOWN).map((alert) => (

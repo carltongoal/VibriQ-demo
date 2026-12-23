@@ -1,11 +1,11 @@
 """Storage of uploads, measurements and alerts. Callers own the session and its transaction."""
 
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import spectral
 from app.config import Settings
@@ -40,7 +40,12 @@ def fail_interrupted_results(db: Session) -> None:
 
 
 def open_result(
-    db: Session, site_id: str, user_id: UUID, recording_id: UUID | None, max_pending: int
+    db: Session,
+    site_id: str,
+    user_id: UUID,
+    recording_id: UUID | None,
+    max_pending: int,
+    recorded_at: datetime | None = None,
 ) -> tuple[ProcessingResult, bool]:
     """Return the result for an upload, and whether it is new and needs processing.
 
@@ -62,6 +67,7 @@ def open_result(
         site_id=site_id,
         uploaded_by=user_id,
         timestamp=datetime.now(UTC),
+        recorded_at=recorded_at,
         status=ResultStatus.PROCESSING,
     )
     db.add(row)
@@ -80,6 +86,7 @@ def _to_result(row: ResultRow, measurement: MeasurementRow | None) -> Processing
         id=row.id,
         site_id=row.site_id,
         timestamp=row.timestamp,
+        recorded_at=row.recorded_at,
         status=ResultStatus(row.status),
         detail=row.detail,
         peak_freq_hz=measurement.peak_freq_hz if measurement else None,
@@ -120,6 +127,7 @@ def complete_result(
     site = db.get_one(SiteRow, result.site_id, with_for_update=True)
     peak, sampling = measurement.peak, measurement.sampling
 
+    observed = result.recorded_at or result.timestamp
     result.status = ResultStatus.COMPLETE
     result.anomaly_score = score
     result.processing_time_ms = elapsed_ms
@@ -127,7 +135,7 @@ def complete_result(
         MeasurementRow(
             id=result.id,
             site_id=site.id,
-            timestamp=result.timestamp,
+            timestamp=observed,
             peak_freq_hz=peak.frequency_hz,
             peak_power=peak.power,
             snr_db=peak.snr_db,
@@ -155,19 +163,19 @@ def complete_result(
         AlertRow(
             site_id=site.id,
             measurement_id=result.id,
-            timestamp=result.timestamp,
+            timestamp=observed,
             type=type_,
             message=message,
         )
         for type_, message in alerts
     )
     # Recordings can finish out of order. The status always describes the newest one.
-    if site.last_update is None or result.timestamp >= site.last_update:
+    if site.last_update is None or observed >= site.last_update:
         if alerts:
             site.status = SiteStatus.WARNING
         else:
             site.status = SiteStatus.OK if assessed else SiteStatus.UNASSESSED
-        site.last_update = result.timestamp
+        site.last_update = observed
 
 
 def close_result(
@@ -191,14 +199,31 @@ def get_dashboard(
     sites = db.scalars(select(SiteRow).where(SiteRow.id.in_(site_ids)).order_by(SiteRow.name)).all()
     measurements: dict[str, list[Measurement]] = {}
     alerts: dict[str, list[Alert]] = {}
+    # Each plotted point needs the preceding week, including rows outside the display limit.
+    history = aliased(MeasurementRow)
+    weekly_mean = (
+        select(func.avg(history.peak_freq_hz))
+        .where(
+            history.site_id == MeasurementRow.site_id,
+            history.timestamp.between(
+                MeasurementRow.timestamp - timedelta(days=7), MeasurementRow.timestamp
+            ),
+        )
+        .correlate(MeasurementRow)
+        .scalar_subquery()
+    )
     for site in sites:
-        measurement_rows = db.scalars(
-            select(MeasurementRow)
+        measurement_rows = db.execute(
+            select(MeasurementRow, weekly_mean)
             .where(MeasurementRow.site_id == site.id)
             .order_by(MeasurementRow.timestamp.desc())
             .limit(MEASUREMENTS_PER_SITE)
         ).all()
-        measurements[site.id] = [Measurement.model_validate(m) for m in reversed(measurement_rows)]
+        measurements[site.id] = []
+        for row, mean in reversed(measurement_rows):
+            reading = Measurement.model_validate(row)
+            reading.seven_day_mean_hz = float(mean)
+            measurements[site.id].append(reading)
         alert_rows = db.scalars(
             select(AlertRow)
             .where(AlertRow.site_id == site.id)
