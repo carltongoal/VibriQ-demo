@@ -20,7 +20,7 @@ Run the checks for each part you change, from its directory.
 | Dashboard | `npm run format:check`, `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
 
-Backend tests need PostgreSQL and `VIBRIQ_TEST_DATABASE_URL`. Type checks need `uv sync --extra ml`. The README explains both.
+Backend tests need PostgreSQL and `VIBRIQ_TEST_DATABASE_URL`. Type checks need `uv sync --extra ml`. The [setup guide](docs/setup-and-testing.md#tests) explains both.
 
 ## Engineering rules
 
