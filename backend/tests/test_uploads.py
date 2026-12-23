@@ -321,3 +321,36 @@ def test_a_late_result_does_not_replace_a_newer_status(
             storage.complete_result(db, UUID(id_), measurement, None, rule, 1.0)
     assert site_status(client) == "OK"
     assert len(dashboard(client)["alerts"]["rig"]) == 1
+
+
+def test_capture_time_survives_a_delayed_upload(client: TestClient) -> None:
+    now = datetime.now(UTC)
+    captured = now - timedelta(hours=2)
+    files = {"file": ("r.jsonl.gz", as_jsonl_gz(recording(3.5)))}
+    response = client.post(
+        "/api/sites/rig/recordings", files=files, data={"recorded_at": captured.isoformat()}
+    )
+    assert response.status_code == 202
+    result = response.json()
+    assert datetime.fromisoformat(result["timestamp"]) >= now
+    assert datetime.fromisoformat(result["recordedAt"]) == captured
+    [reading] = dashboard(client)["measurements"]["rig"]
+    assert datetime.fromisoformat(reading["timestamp"]) == captured
+    for bad in ("2025-01-01T12:00:00", (now + timedelta(days=1)).isoformat()):
+        response = client.post("/api/sites/rig/recordings", files=files, data={"recorded_at": bad})
+        assert response.status_code == 422
+
+
+def test_mean_includes_offscreen_readings(client: TestClient, database: Engine) -> None:
+    now = datetime.now(UTC)
+    with Session(database) as db, db.begin():
+        user = db.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
+        for hour in [*range(150), 169]:
+            result, _ = storage.open_result(db, "rig", user, None, 20, now - timedelta(hours=hour))
+            freq = 1.53 if hour < 100 else 1.5
+            reading = Measurement(Sampling(100, 30, 0.01), Peak(freq, 1.0, 20.0, False))
+            storage.complete_result(db, result.id, reading, None, Settings(), 1.0)
+    readings = dashboard(client)["measurements"]["rig"]
+    assert len(readings) == 100
+    assert readings[-1]["sevenDayMeanHz"] == pytest.approx(1.52)
+    assert readings[0]["sevenDayMeanHz"] == pytest.approx((1.53 + 51 * 1.5) / 52)

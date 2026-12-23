@@ -57,6 +57,9 @@ export function frequencyScale(
   baseline: number | null,
 ): FrequencyScale {
   const values = measurements.map((measurement) => measurement.peakFreqHz);
+  for (const reading of measurements) {
+    if (reading.sevenDayMeanHz != null) values.push(reading.sevenDayMeanHz);
+  }
   if (baseline !== null) values.push(baseline);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -133,4 +136,10 @@ export function summarise(measurements: Measurement[]) {
     low: Math.min(...values),
     high: Math.max(...values),
   };
+}
+
+/** The API includes off-screen readings. The offline demo has its entire history locally. */
+export function weeklyMean(measurements: Measurement[], reading: Measurement) {
+  const end = timeOf(reading);
+  return reading.sevenDayMeanHz ?? meanSince(measurements, end - 7 * DAY, end);
 }

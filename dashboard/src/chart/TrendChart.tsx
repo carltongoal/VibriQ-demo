@@ -14,12 +14,11 @@ import type { Measurement } from '../types';
 import {
   continuousRuns,
   countByBand,
-  DAY,
   frequencyScale,
-  meanSince,
   niceMax,
   timeOf,
   timeTicks,
+  weeklyMean,
 } from './scales';
 import type { RangeDays, Timeline } from './useTimeline';
 
@@ -324,7 +323,7 @@ export function TrendChart(props: TrendChartProps) {
                 points={run
                   .map((measurement) => {
                     const time = timeOf(measurement);
-                    const mean = meanSince(measurements, time - 7 * DAY, time);
+                    const mean = weeklyMean(measurements, measurement);
                     return `${x(time)},${y(mean ?? measurement.peakFreqHz)}`;
                   })
                   .join(' ')}

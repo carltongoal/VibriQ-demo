@@ -27,12 +27,14 @@ export interface Measurement {
   snrDb: number;
   sampleRateHz: number;
   durationS: number;
+  sevenDayMeanHz?: number | null;
 }
 
 export interface ProcessingResult {
   id: string;
   siteId: string;
   timestamp: string;
+  recordedAt?: string | null;
   status: ResultStatus;
   detail: string | null;
   peakFreqHz: number | null;

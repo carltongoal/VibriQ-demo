@@ -84,7 +84,8 @@ class Site(ApiModel):
 class ProcessingResult(ApiModel):
     id: UUID
     site_id: str
-    timestamp: datetime
+    timestamp: datetime  # Upload time, retained for existing clients.
+    recorded_at: datetime | None
     status: ResultStatus
     detail: str | None
     peak_freq_hz: float | None
@@ -102,6 +103,7 @@ class Measurement(ApiModel):
     snr_db: float
     sample_rate_hz: float
     duration_s: float
+    seven_day_mean_hz: float | None = None
 
 
 class Alert(ApiModel):

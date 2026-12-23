@@ -42,6 +42,7 @@ void main() {
     await pumpEventQueue();
     final recording = service.stop();
 
+    expect(recording.recordedAt, start);
     expect(recording.samples.first.t, 0);
     expect(recording.samples[1].t, 0.016667);
     expect(recording.sampleRateHz, closeTo(60, 0.01));
