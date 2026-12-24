@@ -1,9 +1,10 @@
-"""Model attachment. The modules here are stand-ins and carry no trained behaviour."""
+"""Exercise the PyTorch adapter with mocks and an empty state dictionary."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import Mock
 
 import pytest
 from pydantic import SecretStr
@@ -18,32 +19,30 @@ else:
     torch = pytest.importorskip("torch")
 
 
-def build_stand_in() -> torch.nn.Module:
-    class WeightedTotal(torch.nn.Module):
-        def __init__(self) -> None:
-            super().__init__()
-            self.gain = torch.nn.Parameter(torch.tensor(1.0))
-
-        def forward(self, values: torch.Tensor) -> torch.Tensor:
-            return self.gain * values.sum()
-
-    return WeightedTotal()
+def make_predictor() -> Mock:
+    return Mock()
 
 
 def settings(weights: Path | None) -> Settings:
     return Settings(
         database_url=SecretStr("postgresql://unused"),
-        model_factory="tests.test_ml_engine:build_stand_in",
+        model_factory="tests.test_ml_engine:make_predictor",
         model_weights=None if weights is None else str(weights),
     )
 
 
-def test_weights_file_determines_the_score(tmp_path: Path) -> None:
-    path = tmp_path / "weights.pt"
-    torch.save({"gain": torch.tensor(3.0)}, path)
+def test_adapter_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "empty.pt"
+    torch.save({}, path)
+    predictor = Mock(return_value=torch.tensor(0.75))
+    monkeypatch.setattr("tests.test_ml_engine.make_predictor", lambda: predictor)
     scorer = load_scorer(settings(path))
     assert scorer is not None
-    assert scorer.score(Peak(3.5, 0.1, 20.0, at_band_edge=False)) == pytest.approx(70.5)
+    predictor.load_state_dict.assert_called_once_with({})
+    predictor.eval.assert_called_once_with()
+    assert scorer.score(Peak(3.5, 0.1, 20.0, at_band_edge=False)) == pytest.approx(0.75)
+    predictor.assert_called_once()
+    torch.testing.assert_close(predictor.call_args.args[0], torch.tensor([3.5, 20.0]))
 
 
 class Exploit:

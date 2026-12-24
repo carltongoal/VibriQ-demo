@@ -56,7 +56,7 @@ export function frequencyScale(
   measurements: Measurement[],
   baseline: number | null,
 ): FrequencyScale {
-  const values = measurements.map((measurement) => measurement.peakFreqHz);
+  const values = measurements.flatMap((m) => [m.peakFreqHz, m.sevenDayMeanHz]);
   if (baseline !== null) values.push(baseline);
   const low = Math.min(...values);
   const high = Math.max(...values);

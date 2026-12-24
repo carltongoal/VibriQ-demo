@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-/** Browser tests of a running stack. The README explains how to start one. */
+/** Browser tests of a running stack. docs/setup-and-testing.md explains how to start one. */
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,

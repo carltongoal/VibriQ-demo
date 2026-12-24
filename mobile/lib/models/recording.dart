@@ -21,7 +21,11 @@ class Recording {
   final String id;
   final List<Sample> samples;
 
-  Recording(this.samples) : id = _randomId();
+  final DateTime recordedAt;
+
+  Recording(this.samples, {DateTime? startedAt})
+    : recordedAt = (startedAt ?? DateTime.now()).toUtc(),
+      id = _randomId();
 
   /// Achieved sampling rate in Hz, or null when there are too few samples to tell.
   double? get sampleRateHz {

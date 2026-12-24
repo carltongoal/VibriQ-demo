@@ -20,7 +20,7 @@ const measurement = (peakFreqHz: number, time = 0): Measurement => ({
   peakToBackgroundDb: 20,
   sampleRateHz: 100,
   durationS: 30,
-  trailingMeanHz: peakFreqHz,
+  sevenDayMeanHz: peakFreqHz,
 });
 
 test.each([

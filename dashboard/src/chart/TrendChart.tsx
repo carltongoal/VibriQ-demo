@@ -320,7 +320,7 @@ export function TrendChart(props: TrendChartProps) {
                 className="mean"
                 points={run
                   .map(
-                    (measurement) => `${x(timeOf(measurement))},${y(measurement.trailingMeanHz)}`,
+                    (measurement) => `${x(timeOf(measurement))},${y(measurement.sevenDayMeanHz)}`,
                   )
                   .join(' ')}
               />

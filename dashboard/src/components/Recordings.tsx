@@ -31,7 +31,7 @@ export function Recordings({ results, siteNames, selectedId, onSelect }: Recordi
         <thead>
           <tr>
             {siteNames && <th scope="col">Site</th>}
-            <th scope="col">Recorded</th>
+            <th scope="col">Uploaded</th>
             <th scope="col">Outcome</th>
             <th scope="col">Peak, Hz</th>
             <th scope="col">

@@ -30,7 +30,7 @@ export interface Measurement {
   sampleRateHz: number;
   durationS: number;
   /** Mean peak frequency over the seven days up to this measurement. */
-  trailingMeanHz: number;
+  sevenDayMeanHz: number;
 }
 
 /** Statistics over every stored measurement. A week is the seven days up to generatedAt. */
@@ -46,6 +46,7 @@ export interface ProcessingResult {
   id: string;
   siteId: string;
   timestamp: string;
+  recordedAt?: string | null;
   status: ResultStatus;
   detail: string | null;
   peakFreqHz: number | null;

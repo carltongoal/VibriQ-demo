@@ -25,12 +25,15 @@ test('demo recordings are from December 2025, in order, within the limits of the
   expect(createDemoData()).toEqual(data);
 });
 
-test('the demo reports OK because its rule was applied to every reading', () => {
+test('demo flags only readings outside the illustrative 1% rule', () => {
   const baseline = site?.baselineFreqHz ?? NaN;
-  expect(site?.status).toBe('OK');
-  for (const { peakFreqHz } of measurements) {
-    expect(Math.abs(peakFreqHz / baseline - 1)).toBeLessThan(0.05);
-  }
+  const flagged = measurements.filter((m) => Math.abs(m.peakFreqHz / baseline - 1) > 0.01);
+  expect(flagged.length).toBeGreaterThan(0);
+  expect(data.alerts['northbank']?.map((a) => a.measurementId)).toEqual(
+    flagged.map((m) => m.id).reverse(),
+  );
+  expect(site?.status).toBe(flagged.at(-1) === measurements.at(-1) ? 'WARNING' : 'OK');
+  expect(data.systemStatus.scoringEnabled).toBe(false);
 });
 
 test('demo statistics cover the last seven days', () => {

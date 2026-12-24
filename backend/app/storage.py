@@ -61,7 +61,12 @@ def _claim(db: Session, result_id: UUID) -> ResultRow | None:
 
 
 def open_result(
-    db: Session, site_id: str, user_id: UUID, recording_id: UUID | None, max_pending: int
+    db: Session,
+    site_id: str,
+    user_id: UUID,
+    recording_id: UUID | None,
+    max_pending: int,
+    recorded_at: datetime | None = None,
 ) -> tuple[ProcessingResult, bool]:
     """Return the result for an upload, and whether it is new and needs processing.
 
@@ -83,6 +88,7 @@ def open_result(
         site_id=site_id,
         uploaded_by=user_id,
         timestamp=datetime.now(UTC),
+        recorded_at=recorded_at,
         status=ResultStatus.PROCESSING,
     )
     db.add(row)
@@ -101,6 +107,7 @@ def _to_result(row: ResultRow, measurement: MeasurementRow | None) -> Processing
         id=row.id,
         site_id=row.site_id,
         timestamp=row.timestamp,
+        recorded_at=row.recorded_at,
         status=ResultStatus(row.status),
         detail=row.detail,
         peak_freq_hz=measurement.peak_freq_hz if measurement else None,
@@ -151,6 +158,7 @@ def complete_result(
     site = db.get_one(SiteRow, result.site_id, with_for_update=True)
     peak, sampling = measurement.peak, measurement.sampling
 
+    observed = result.recorded_at or result.timestamp
     result.status = ResultStatus.COMPLETE
     result.anomaly_score = score
     result.processing_time_ms = elapsed_ms
@@ -158,7 +166,7 @@ def complete_result(
         MeasurementRow(
             id=result.id,
             site_id=site.id,
-            timestamp=result.timestamp,
+            timestamp=observed,
             peak_freq_hz=peak.frequency_hz,
             peak_density=peak.density,
             peak_to_background_db=peak.peak_to_background_db,
@@ -186,19 +194,19 @@ def complete_result(
         AlertRow(
             site_id=site.id,
             measurement_id=result.id,
-            timestamp=result.timestamp,
+            timestamp=observed,
             type=type_,
             message=message,
         )
         for type_, message in alerts
     )
     # Recordings can finish out of order. The status always describes the newest one.
-    if site.last_update is None or result.timestamp >= site.last_update:
+    if site.last_update is None or observed >= site.last_update:
         if alerts:
             site.status = SiteStatus.WARNING
         else:
             site.status = SiteStatus.OK if assessed else SiteStatus.UNASSESSED
-        site.last_update = result.timestamp
+        site.last_update = observed
 
 
 def close_result(
@@ -244,7 +252,7 @@ def _latest_measurements(db: Session, site_id: str) -> list[Measurement]:
             peak_to_background_db=row.peak_to_background_db,
             sample_rate_hz=row.sample_rate_hz,
             duration_s=row.duration_s,
-            trailing_mean_hz=mean,
+            seven_day_mean_hz=mean,
         )
         for row, mean in reversed(rows)
     ]

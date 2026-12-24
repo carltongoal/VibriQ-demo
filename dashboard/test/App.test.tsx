@@ -163,7 +163,7 @@ const reading = (day: number, peakFreqHz: number): Measurement => ({
   peakToBackgroundDb: 18,
   sampleRateHz: 99.5,
   durationS: 30,
-  trailingMeanHz: peakFreqHz,
+  sevenDayMeanHz: peakFreqHz,
 });
 
 const complete = (

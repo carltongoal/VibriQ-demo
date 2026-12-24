@@ -16,7 +16,7 @@ This needs Flutter 3.38 or later and a running backend. Create `config.json`, wh
 flutter run --dart-define-from-file=config.json
 ```
 
-Sign in with an account that is an operator of at least one site, such as the [demo account](../README.md#getting-started).
+Sign in with an account that is an operator of at least one site, such as the [demo account](../docs/setup-and-testing.md#getting-started).
 
 ## Session
 

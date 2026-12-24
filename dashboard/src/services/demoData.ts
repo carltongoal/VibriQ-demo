@@ -1,3 +1,4 @@
+import { formatChange } from '../format';
 import type { DashboardData, Measurement, ProcessingResult, Site } from '../types';
 
 const HOUR_MS = 3_600_000;
@@ -9,8 +10,9 @@ const BASELINE_HZ = 1.492;
 const TYPICAL_HZ = 1.489;
 const TYPICAL_RATIO_DB = 19;
 const DAYS = 31;
-/** The demo's alert rule, applied as the backend applies VIBRIQ_FREQUENCY_ALERT_RATIO. */
-const ALERT_RATIO = 0.05;
+/** The demo's alert rule, applied as the backend applies VIBRIQ_FREQUENCY_ALERT_RATIO.
+ * 1% is illustrative. */
+const ALERT_RATIO = 0.01;
 
 const REJECTED: [day: number, hour: number, detail: string][] = [
   [4, 12.6, 'Recording lasts 9.8 s; at least 16 s is needed'],
@@ -39,8 +41,8 @@ function seededNormal(seed: number): () => number {
  * drifts over days, the mass of its occupants on weekdays, and wind, which excites the structure
  * and slightly softens its response.
  */
-function simulate(normal: () => number): Omit<Measurement, 'trailingMeanHz'>[] {
-  const measurements: Omit<Measurement, 'trailingMeanHz'>[] = [];
+function simulate(normal: () => number): Omit<Measurement, 'sevenDayMeanHz'>[] {
+  const measurements: Omit<Measurement, 'sevenDayMeanHz'>[] = [];
   let temperature = 0;
   for (let day = 1; day <= DAYS; day++) {
     temperature = 0.82 * temperature + 0.0036 * normal();
@@ -79,19 +81,32 @@ export function createDemoData(): DashboardData {
     });
   const measurements = simulated.map((measurement) => ({
     ...measurement,
-    trailingMeanHz: mean(
+    sevenDayMeanHz: mean(
       weekBefore(Date.parse(measurement.timestamp)).map(({ peakFreqHz }) => peakFreqHz),
     ),
   }));
   const latest = measurements.at(-1);
   if (!latest) throw new Error('The demo has no readings');
   const lastWeek = weekBefore(Date.parse(latest.timestamp));
+  const outsideLimit = (reading: Measurement) =>
+    Math.abs(reading.peakFreqHz / BASELINE_HZ - 1) > ALERT_RATIO;
+  const alerts = measurements
+    .filter(outsideLimit)
+    .reverse()
+    .map((reading, index) => ({
+      id: index + 1,
+      measurementId: reading.id,
+      siteId: SITE_ID,
+      timestamp: reading.timestamp,
+      type: 'frequency_deviation',
+      message: `${formatChange(reading.peakFreqHz, BASELINE_HZ)} from baseline (demo limit ±1%)`,
+    }));
   const site: Site = {
     id: SITE_ID,
     name: 'Northbank Engineering Centre',
     location: 'Manchester, UK',
     baselineFreqHz: BASELINE_HZ,
-    status: Math.abs(latest.peakFreqHz / BASELINE_HZ - 1) > ALERT_RATIO ? 'WARNING' : 'OK',
+    status: outsideLimit(latest) ? 'WARNING' : 'OK',
     lastUpdate: latest.timestamp,
   };
   const results = [
@@ -126,12 +141,12 @@ export function createDemoData(): DashboardData {
         measurementCount: measurements.length,
         firstMeasurementAt: measurements[0]?.timestamp ?? null,
         weekCount: lastWeek.length,
-        weekMeanFreqHz: latest.trailingMeanHz,
+        weekMeanFreqHz: latest.sevenDayMeanHz,
         weekMeanPeakToBackgroundDb: mean(lastWeek.map((m) => m.peakToBackgroundDb)),
       },
     },
     measurements: { [SITE_ID]: measurements },
-    alerts: { [SITE_ID]: [] },
+    alerts: { [SITE_ID]: alerts },
     results: results.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     systemStatus: { processingCount: 0, scoringEnabled: false, anomalyThreshold: null },
   };

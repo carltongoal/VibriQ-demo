@@ -58,6 +58,8 @@ void main() {
     expect(sent.headers['Authorization'], 'Bearer session-token');
     final body = latin1.decode(sent.bodyBytes);
     expect(body, contains('name="recording_id"\r\n\r\n${recording.id}\r\n'));
+    expect(body, contains('name="recorded_at"'));
+    expect(body, contains(recording.recordedAt.toIso8601String()));
     expect(body, contains('name="file"; filename="recording.jsonl.gz"'));
   });
 

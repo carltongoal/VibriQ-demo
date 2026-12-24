@@ -77,8 +77,8 @@ def test_the_trailing_mean_includes_measurements_that_are_not_listed(
     store([(now - (i + 0.5) * HOUR, 3.0 if i < 100 else 4.0) for i in range(300)])
     listed = dashboard(client)["measurements"]["rig"]
     # Readings are an hour apart, so a window that includes both of its ends holds 169 of them.
-    assert listed[0]["trailingMeanHz"] == pytest.approx((3.0 + 168 * 4.0) / 169)
-    assert listed[-1]["trailingMeanHz"] == pytest.approx((100 * 3.0 + 69 * 4.0) / 169)
+    assert listed[0]["sevenDayMeanHz"] == pytest.approx((3.0 + 168 * 4.0) / 169)
+    assert listed[-1]["sevenDayMeanHz"] == pytest.approx((100 * 3.0 + 69 * 4.0) / 169)
 
 
 def test_other_sites_do_not_affect_the_statistics(client: TestClient, store: Store) -> None:
@@ -88,7 +88,7 @@ def test_other_sites_do_not_affect_the_statistics(client: TestClient, store: Sto
     result = dashboard(client)
     assert result["summaries"]["rig"]["weekMeanFreqHz"] == 3.0
     assert result["summaries"]["rig"]["measurementCount"] == 1
-    assert [m["trailingMeanHz"] for m in result["measurements"]["rig"]] == [3.0]
+    assert [m["sevenDayMeanHz"] for m in result["measurements"]["rig"]] == [3.0]
 
 
 def test_irregular_measurements_count_equally(client: TestClient, store: Store) -> None:
@@ -107,14 +107,14 @@ def test_a_stale_site_has_no_weekly_mean(client: TestClient, store: Store) -> No
     assert result["weekMeanPeakToBackgroundDb"] is None
     assert result["measurementCount"] == 2
     # The history keeps the mean that applied at the time.
-    assert dashboard(client)["measurements"]["rig"][-1]["trailingMeanHz"] == pytest.approx(3.5)
+    assert dashboard(client)["measurements"]["rig"][-1]["sevenDayMeanHz"] == pytest.approx(3.5)
 
 
 def test_a_missing_period_is_not_filled(client: TestClient, store: Store) -> None:
     now = datetime.now(UTC)
     store([(now - timedelta(days=20), 9.0), (now - HOUR, 3.0)])
     first, second = dashboard(client)["measurements"]["rig"]
-    assert (first["trailingMeanHz"], second["trailingMeanHz"]) == (9.0, 3.0)
+    assert (first["sevenDayMeanHz"], second["sevenDayMeanHz"]) == (9.0, 3.0)
 
 
 def test_both_ends_of_the_week_are_included(database: Engine, store: Store) -> None:

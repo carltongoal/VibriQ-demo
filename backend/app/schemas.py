@@ -84,7 +84,8 @@ class Site(ApiModel):
 class ProcessingResult(ApiModel):
     id: UUID
     site_id: str
-    timestamp: datetime
+    timestamp: datetime  # Upload time, retained for existing clients.
+    recorded_at: datetime | None
     status: ResultStatus
     detail: str | None
     peak_freq_hz: float | None
@@ -102,7 +103,7 @@ class Measurement(ApiModel):
     peak_to_background_db: float  # peak PSD over the median PSD of the band, not an SNR
     sample_rate_hz: float
     duration_s: float
-    trailing_mean_hz: float  # mean peak frequency over the seven days up to this measurement
+    seven_day_mean_hz: float  # mean peak frequency over the seven days up to this measurement
 
 
 class SiteSummary(ApiModel):

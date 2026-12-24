@@ -1,9 +1,11 @@
 """Uploading recordings and reading their results. Every route checks access to the site."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, UploadFile
+from pydantic import AwareDatetime
 
 from app import accounts, storage
 from app.dependencies import App, CurrentUser, Db, require_site
@@ -12,6 +14,11 @@ from app.recordings import MalformedRecordingError, RecordingTooLargeError, deco
 from app.schemas import DashboardResponse, ProcessingResult, SiteAccess
 
 router = APIRouter(tags=["monitoring"])
+
+# How far a phone's clock may run ahead, and how late a recording may arrive. A time outside
+# this range means that the clock is wrong, and would misplace the reading in the trend.
+MAX_CLOCK_LEAD = timedelta(minutes=5)
+MAX_RECORDING_AGE = timedelta(days=30)
 
 
 @router.get("/sites")
@@ -29,6 +36,7 @@ def upload_recording(
     current: CurrentUser,
     background_tasks: BackgroundTasks,
     recording_id: Annotated[UUID | None, Form()] = None,
+    recorded_at: Annotated[AwareDatetime | None, Form()] = None,
 ) -> ProcessingResult:
     """Accept a recording, then analyse it. Poll /results/{id} for the outcome.
 
@@ -36,6 +44,11 @@ def upload_recording(
     recording which did arrive is not measured twice.
     """
     require_site(db, current.user.id, site_id, upload=True)
+    if recorded_at is not None:
+        now = datetime.now(UTC)
+        if not now - MAX_RECORDING_AGE <= recorded_at <= now + MAX_CLOCK_LEAD:
+            raise HTTPException(422, "The recording time is wrong. Check the device clock.")
+        recorded_at = min(recorded_at, now)
     try:
         samples = decode_jsonl_gz(
             file.file.read(), app.settings.max_decompressed_bytes, app.settings.max_samples
@@ -46,7 +59,7 @@ def upload_recording(
         raise HTTPException(422, str(e)) from e
     try:
         result, is_new = storage.open_result(
-            db, site_id, current.user.id, recording_id, app.settings.max_pending
+            db, site_id, current.user.id, recording_id, app.settings.max_pending, recorded_at
         )
     except storage.QueueFullError:
         raise HTTPException(503, "Too many recordings waiting", {"Retry-After": "5"}) from None

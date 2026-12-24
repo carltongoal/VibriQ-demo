@@ -10,6 +10,7 @@ class SensorService {
   final Stream<AccelerometerEvent> Function() _openStream;
   StreamSubscription<AccelerometerEvent>? _subscription;
   List<Sample> _samples = [];
+  DateTime? _startedAt;
 
   SensorService({Stream<AccelerometerEvent> Function()? openStream})
     : _openStream = openStream ?? _accelerometer;
@@ -19,11 +20,11 @@ class SensorService {
 
   void start({required void Function(Object error) onError}) {
     final samples = _samples = <Sample>[];
-    DateTime? first;
+    _startedAt = null;
     _subscription = _openStream().listen((event) {
       // The event carries the sensor's own timestamp. The time at which Dart receives
       // it also includes a varying delivery delay.
-      final start = first ??= event.timestamp;
+      final start = _startedAt ??= event.timestamp;
       final elapsed = event.timestamp.difference(start);
       samples.add(
         Sample(
@@ -40,6 +41,6 @@ class SensorService {
   Recording stop() {
     unawaited(_subscription?.cancel());
     _subscription = null;
-    return Recording(_samples);
+    return Recording(_samples, startedAt: _startedAt);
   }
 }

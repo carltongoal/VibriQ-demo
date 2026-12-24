@@ -194,6 +194,9 @@ export function SiteView(props: SiteViewProps) {
               </span>
             )}
           </h2>
+          {alerts.length > 0 && (
+            <p className="quiet">Flags describe readings, not the condition of the structure.</p>
+          )}
           {alerts.length > 0 ? (
             <ol className="alerts">
               {alerts.slice(0, ALERTS_SHOWN).map((alert) => (
