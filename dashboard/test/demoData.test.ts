@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { summarise, weeklyMean } from '../src/chart/scales';
+import { summarise } from '../src/chart/scales';
 import { createDemoData } from '../src/services/demoData';
 
 const data = createDemoData();
@@ -20,7 +20,7 @@ test('demo recordings are from December 2025, in order, within the limits of the
   expect(times).toEqual(times.toSorted((a, b) => a - b));
   for (const result of data.results) {
     const recorded = new Date(result.timestamp);
-    expect([recorded.getFullYear(), recorded.getMonth()]).toEqual([2025, 11]);
+    expect([recorded.getUTCFullYear(), recorded.getUTCMonth()]).toEqual([2025, 11]);
   }
   expect(createDemoData()).toEqual(data);
 });
@@ -36,8 +36,11 @@ test('demo flags only readings outside the illustrative 1% rule', () => {
   expect(data.systemStatus.scoringEnabled).toBe(false);
 });
 
-test('the chart uses the full weekly mean supplied by the server', () => {
-  const latest = measurements.at(-1);
-  if (!latest) throw new Error('Missing demo measurement');
-  expect(weeklyMean([latest], { ...latest, sevenDayMeanHz: 1.52 })).toBe(1.52);
+test('demo statistics cover the last seven days', () => {
+  const end = Date.parse(data.generatedAt);
+  const week = measurements.filter((m) => Date.parse(m.timestamp) >= end - 7 * 86_400_000);
+  const summary = data.summaries['nancy-rothwell'];
+  expect(summary?.weekCount).toBe(week.length);
+  expect(summary?.weekMeanFreqHz).toBeCloseTo(summarise(week)?.mean ?? NaN, 9);
+  expect(summary?.measurementCount).toBe(measurements.length);
 });

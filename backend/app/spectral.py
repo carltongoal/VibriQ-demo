@@ -1,4 +1,11 @@
-"""Frequency estimation for phone accelerometer recordings."""
+"""Frequency estimation for the public VibriQ implementation.
+
+Uses standard spectral estimation, independently of the proprietary analysis pipeline.
+
+The result is the clearest spectral peak: the one that stands furthest above the background of
+its own axis. It is not always the largest vibration, and it is not necessarily a natural
+frequency of the structure, since machinery and footfall also produce peaks.
+"""
 
 from dataclasses import dataclass
 
@@ -31,8 +38,8 @@ class Consistency:
 @dataclass(frozen=True)
 class Peak:
     frequency_hz: float
-    power: float
-    snr_db: float
+    density: float  # PSD at the peak, (m/s²)²/Hz
+    peak_to_background_db: float  # defined in find_peak
     at_band_edge: bool
 
 
@@ -98,10 +105,11 @@ def welch_psd(x: FloatArray, rate_hz: float, segment_s: float) -> tuple[FloatArr
 
 
 def find_peak(freqs: FloatArray, psd: FloatArray, low_hz: float, high_hz: float) -> Peak:
-    """Find the strongest peak in a band and its peak-to-background ratio in dB.
+    """Find the highest peak of one axis in a band and its peak-to-background ratio in dB.
 
     The ratio is peak PSD over the median PSD of the rest of the band. Bins within
-    the Hann main lobe of the peak are left out of the background.
+    the Hann main lobe of the peak are left out of the background. Any other peaks count as
+    background, so this is not a signal-to-noise ratio.
 
     A maximum in the first or last bin is flagged, because the true peak may lie
     outside the range that was searched.
@@ -111,11 +119,11 @@ def find_peak(freqs: FloatArray, psd: FloatArray, low_hz: float, high_hz: float)
         raise UnusableRecordingError("Search band contains too few frequency bins")
     k = band[np.argmax(psd[band])]
     background = float(np.median(psd[band[np.abs(band - k) > 2]]))
-    snr_db = 10.0 * np.log10(psd[k] / background) if background > 0 else 0.0
+    ratio_db = 10.0 * np.log10(psd[k] / background) if background > 0 else 0.0
     at_band_edge = bool(k in (band[0], band[-1]))
     offset = 0.0 if at_band_edge else _peak_offset(psd[k - 1 : k + 2])
     frequency = freqs[k] + offset * (freqs[1] - freqs[0])
-    return Peak(float(frequency), float(psd[k]), float(snr_db), at_band_edge)
+    return Peak(float(frequency), float(psd[k]), float(ratio_db), at_band_edge)
 
 
 def _peak_offset(around: FloatArray) -> float:
@@ -132,10 +140,13 @@ def _peak_offset(around: FloatArray) -> float:
     return float(0.5 * (left - right) / curvature) if curvature < 0 else 0.0
 
 
-def dominant_peak(
+def clearest_peak(
     acceleration: FloatArray, rate_hz: float, segment_s: float, low_hz: float, high_hz: float
 ) -> Peak:
-    """Analyse x, y and z separately and return the clearest of the three peaks.
+    """Analyse x, y and z separately and return the peak with the highest ratio to its background.
+
+    A weak vibration on a quiet axis can therefore be chosen over a stronger one on a noisy
+    axis. Comparing densities instead would favour whichever axis is noisiest.
 
     Gravity is constant on each axis and is removed with the mean. The magnitude |a| is
     not used, because gravity g dominates it: |g + a| is approximately
@@ -144,4 +155,4 @@ def dominant_peak(
     """
     freqs, psd = welch_psd(acceleration, rate_hz, segment_s)
     peaks = [find_peak(freqs, axis, low_hz, high_hz) for axis in psd.T]
-    return max(peaks, key=lambda peak: peak.snr_db)
+    return max(peaks, key=lambda peak: peak.peak_to_background_db)

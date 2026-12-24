@@ -33,7 +33,7 @@ class Recording {
     return (samples.length - 1) / samples.last.t;
   }
 
-  /// Gzipped JSON lines, the format of `/api/sites/{site_id}/recordings`.
+  /// Gzipped JSON lines, the format that the backend's recordings endpoint expects.
   Uint8List encode() {
     final lines = samples.map(jsonEncode).join('\n');
     return Uint8List.fromList(gzip.encode(utf8.encode(lines)));

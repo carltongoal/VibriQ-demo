@@ -35,9 +35,11 @@ __pycache__/
 node_modules/
 dist/
 *.tsbuildinfo
+test-results/
 
 # Flutter
 .dart_tool/
+.kotlin/
 .flutter-plugins-dependencies
 build/
 *.iml

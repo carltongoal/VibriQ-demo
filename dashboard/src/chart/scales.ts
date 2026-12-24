@@ -56,10 +56,7 @@ export function frequencyScale(
   measurements: Measurement[],
   baseline: number | null,
 ): FrequencyScale {
-  const values = measurements.map((measurement) => measurement.peakFreqHz);
-  for (const reading of measurements) {
-    if (reading.sevenDayMeanHz != null) values.push(reading.sevenDayMeanHz);
-  }
+  const values = measurements.flatMap((m) => [m.peakFreqHz, m.sevenDayMeanHz]);
   if (baseline !== null) values.push(baseline);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -117,13 +114,6 @@ export function continuousRuns(measurements: Measurement[]): Measurement[][] {
   return runs;
 }
 
-export function meanSince(measurements: Measurement[], start: number, end = Infinity) {
-  const values = measurements
-    .filter((measurement) => timeOf(measurement) >= start && timeOf(measurement) <= end)
-    .map((measurement) => measurement.peakFreqHz);
-  return values.length > 0 ? values.reduce((sum, hz) => sum + hz, 0) / values.length : null;
-}
-
 /** The mean, sample standard deviation and range, or null for fewer than two readings. */
 export function summarise(measurements: Measurement[]) {
   const values = measurements.map((measurement) => measurement.peakFreqHz);
@@ -136,10 +126,4 @@ export function summarise(measurements: Measurement[]) {
     low: Math.min(...values),
     high: Math.max(...values),
   };
-}
-
-/** The API includes off-screen readings. The offline demo has its entire history locally. */
-export function weeklyMean(measurements: Measurement[], reading: Measurement) {
-  const end = timeOf(reading);
-  return reading.sevenDayMeanHz ?? meanSince(measurements, end - 7 * DAY, end);
 }

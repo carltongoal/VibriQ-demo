@@ -34,7 +34,11 @@ export function Recordings({ results, siteNames, selectedId, onSelect }: Recordi
             <th scope="col">Uploaded</th>
             <th scope="col">Outcome</th>
             <th scope="col">Peak, Hz</th>
-            <th scope="col">SNR, dB</th>
+            <th scope="col">
+              Peak/
+              <wbr />
+              background, dB
+            </th>
             <th scope="col">Score</th>
           </tr>
         </thead>
@@ -68,7 +72,7 @@ export function Recordings({ results, siteNames, selectedId, onSelect }: Recordi
                   {result.detail && <p className="quiet">{result.detail}</p>}
                 </td>
                 <td>{result.peakFreqHz === null ? '—' : formatHz(result.peakFreqHz)}</td>
-                <td>{result.snrDb?.toFixed(1) ?? '—'}</td>
+                <td>{result.peakToBackgroundDb?.toFixed(1) ?? '—'}</td>
                 <td>
                   {result.anomalyScore?.toPrecision(3) ??
                     (result.status === 'complete' ? 'Unscored' : '—')}

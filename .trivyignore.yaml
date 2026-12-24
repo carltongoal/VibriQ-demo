@@ -1,0 +1,9 @@
+# Findings that have a fix but are accepted for now. CI still prints them, and fails again once
+# the date has passed.
+vulnerabilities:
+  - id: CVE-2026-124747
+    expired_at: 2027-03-31
+    statement: >-
+      In the wget of BusyBox, when it resumes an FTP download. The database image contains
+      BusyBox, but nothing in this project runs wget in it. The fix is not in a released
+      PostgreSQL image yet.

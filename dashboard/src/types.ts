@@ -23,11 +23,23 @@ export interface Measurement {
   siteId: string;
   timestamp: string;
   peakFreqHz: number;
-  peakPower: number;
-  snrDb: number;
+  /** (m/s²)²/Hz */
+  peakDensity: number;
+  /** Peak PSD over the median PSD of the band. Not a signal-to-noise ratio. */
+  peakToBackgroundDb: number;
   sampleRateHz: number;
   durationS: number;
-  sevenDayMeanHz?: number | null;
+  /** Mean peak frequency over the seven days up to this measurement. */
+  sevenDayMeanHz: number;
+}
+
+/** Statistics over every stored measurement. A week is the seven days up to generatedAt. */
+export interface SiteSummary {
+  measurementCount: number;
+  firstMeasurementAt: string | null;
+  weekCount: number;
+  weekMeanFreqHz: number | null;
+  weekMeanPeakToBackgroundDb: number | null;
 }
 
 export interface ProcessingResult {
@@ -38,7 +50,7 @@ export interface ProcessingResult {
   status: ResultStatus;
   detail: string | null;
   peakFreqHz: number | null;
-  snrDb: number | null;
+  peakToBackgroundDb: number | null;
   anomalyScore: number | null;
   processingTimeMs: number | null;
 }
@@ -59,7 +71,10 @@ export interface SystemStatus {
 }
 
 export interface DashboardResponse {
+  generatedAt: string;
   sites: Site[];
+  summaries: Record<string, SiteSummary>;
+  /** The latest 100 of each site, oldest first. */
   measurements: Record<string, Measurement[]>;
   alerts: Record<string, Alert[]>;
   systemStatus: SystemStatus;

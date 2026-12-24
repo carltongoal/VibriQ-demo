@@ -1,6 +1,6 @@
 """Uploading recordings and reading their results. Every route checks access to the site."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -14,6 +14,11 @@ from app.recordings import MalformedRecordingError, RecordingTooLargeError, deco
 from app.schemas import DashboardResponse, ProcessingResult, SiteAccess
 
 router = APIRouter(tags=["monitoring"])
+
+# How far a phone's clock may run ahead, and how late a recording may arrive. A time outside
+# this range means that the clock is wrong, and would misplace the reading in the trend.
+MAX_CLOCK_LEAD = timedelta(minutes=5)
+MAX_RECORDING_AGE = timedelta(days=30)
 
 
 @router.get("/sites")
@@ -39,8 +44,11 @@ def upload_recording(
     recording which did arrive is not measured twice.
     """
     require_site(db, current.user.id, site_id, upload=True)
-    if recorded_at is not None and recorded_at > datetime.now(UTC):
-        raise HTTPException(422, "Recording time is in the future. Check the device clock.")
+    if recorded_at is not None:
+        now = datetime.now(UTC)
+        if not now - MAX_RECORDING_AGE <= recorded_at <= now + MAX_CLOCK_LEAD:
+            raise HTTPException(422, "The recording time is wrong. Check the device clock.")
+        recorded_at = min(recorded_at, now)
     try:
         samples = decode_jsonl_gz(
             file.file.read(), app.settings.max_decompressed_bytes, app.settings.max_samples
@@ -76,7 +84,7 @@ def read_result(result_id: UUID, current: CurrentUser, db: Db) -> ProcessingResu
 def list_results(
     current: CurrentUser, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 100
 ) -> list[ProcessingResult]:
-    """List the most recent uploads, including those that were rejected."""
+    """List the most recent uploads of each site, including those that were rejected."""
     return storage.get_recent_results(db, visible_sites(current, db), limit)
 
 

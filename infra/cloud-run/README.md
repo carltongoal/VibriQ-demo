@@ -12,7 +12,7 @@
 
 GitHub authenticates through Workload Identity Federation, which issues short-lived credentials, so no service account key is stored. Both services accept public requests, and the backend checks every user's session and permissions.
 
-The backend runs as one instance with its CPU always allocated, because it analyses recordings after answering the upload.
+The backend runs as one instance with its CPU always allocated, because it analyses recordings after answering the upload. A recording waiting in an instance that stops is lost, and is marked as failed within a few minutes so that the user can record again. The old and new instances can overlap safely during a deployment.
 
 ## Prerequisites
 

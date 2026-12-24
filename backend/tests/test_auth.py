@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 
@@ -10,8 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
-from app import security
+from app import accounts, security
 from app.config import Settings
 from tests.conftest import (
     OPERATOR,
@@ -244,3 +246,41 @@ def test_database_address_is_required_and_not_printed(monkeypatch: pytest.Monkey
     with pytest.raises(ValidationError, match="database_url"):
         Settings()
     assert "hunter2" not in repr(Settings(database_url=SecretStr("postgresql://u:hunter2@db/x")))
+
+
+def test_a_password_change_during_sign_in_wins(
+    app: TestClient, database: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old password must neither open a session nor be written back over the new one."""
+    verify = security.verify_password
+
+    def change_meanwhile(password: str, password_hash: str | None) -> bool:
+        valid = verify(password, password_hash)
+        with Session(database) as db, db.begin():
+            accounts.set_password(db, OPERATOR, "a different password")
+        return valid
+
+    with monkeypatch.context() as patch:
+        patch.setattr(security, "verify_password", change_meanwhile)
+        assert attempt(app, PASSWORD) == 401
+    with database.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM sessions")) == 0
+    assert attempt(app, PASSWORD) == 401
+    assert attempt(app, "a different password") == 200
+
+
+def test_sign_in_waits_for_an_unfinished_password_change(app: TestClient, database: Engine) -> None:
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    with ThreadPoolExecutor(1) as pool, Session(database) as db:
+        accounts.set_password(db, OPERATOR, "a different password")
+        signing_in = pool.submit(attempt, app, PASSWORD)
+        deadline = monotonic() + 10
+        with database.connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+            while not signing_in.done() and monotonic() < deadline and not monitor.scalar(waiting):
+                pass
+        assert not signing_in.done()
+        db.commit()
+        assert signing_in.result() == 401

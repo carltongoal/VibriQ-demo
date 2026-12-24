@@ -11,8 +11,10 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:18-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     environment:
+      # One role that owns the tables is enough on a development machine. The Cloud Run example
+      # gives the running backend a role that cannot change them.
       POSTGRES_USER: vibriq
       POSTGRES_PASSWORD: ${VIBRIQ_DB_PASSWORD:?copy .env.example to .env and set the password}
     ports:

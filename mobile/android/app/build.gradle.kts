@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.vibriq"
+    namespace = "demo.vibriq"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.vibriq"
+        applicationId = "demo.vibriq"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

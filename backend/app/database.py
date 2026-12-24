@@ -149,8 +149,10 @@ class MeasurementRow(Base):
     site_id: Mapped[str] = mapped_column(ForeignKey("sites.id"))
     timestamp: Mapped[datetime]
     peak_freq_hz: Mapped[float]
-    peak_power: Mapped[float]
-    snr_db: Mapped[float]
+    # The columns keep their first names, so that a migration does not break the version of the
+    # backend that is still running while a new one is deployed.
+    peak_density: Mapped[float] = mapped_column("peak_power")
+    peak_to_background_db: Mapped[float] = mapped_column("snr_db")
     sample_rate_hz: Mapped[float]
     duration_s: Mapped[float]
 

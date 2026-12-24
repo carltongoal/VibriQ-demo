@@ -11,15 +11,7 @@ import {
   formatTick,
 } from '../format';
 import type { Measurement } from '../types';
-import {
-  continuousRuns,
-  countByBand,
-  frequencyScale,
-  niceMax,
-  timeOf,
-  timeTicks,
-  weeklyMean,
-} from './scales';
+import { continuousRuns, countByBand, frequencyScale, niceMax, timeOf, timeTicks } from './scales';
 import type { RangeDays, Timeline } from './useTimeline';
 
 const TOP = 14;
@@ -46,7 +38,13 @@ const RANGES: { days: RangeDays; label: string }[] = [
   { days: null, label: 'All' },
 ];
 
-export function ChartControls({ timeline }: { timeline: Timeline }) {
+interface ChartControlsProps {
+  timeline: Timeline;
+  /** Set when older readings exist that are not charted, so that "All" would be wrong. */
+  latestOnly: number | null;
+}
+
+export function ChartControls({ timeline, latestOnly }: ChartControlsProps) {
   const zoomed = timeline.range !== null;
   return (
     <div className="chart-controls">
@@ -61,7 +59,7 @@ export function ChartControls({ timeline }: { timeline: Timeline }) {
               timeline.setRange(days);
             }}
           >
-            {label}
+            {days === null && latestOnly !== null ? `Latest ${latestOnly}` : label}
           </button>
         ))}
       </div>
@@ -174,7 +172,7 @@ function Tooltip({ measurement, baseline, alert, left, right, top }: TooltipProp
         {formatHz(measurement.peakFreqHz)} <span className="unit">Hz</span>
       </strong>
       <span>{deviationText(measurement, baseline)}</span>
-      <span>SNR {measurement.snrDb.toFixed(1)} dB</span>
+      <span>Peak-to-background {measurement.peakToBackgroundDb.toFixed(1)} dB</span>
       {alert && (
         <span className="tooltip-alert">
           <StatusGlyph kind="warning" />
@@ -213,8 +211,8 @@ export function TrendChart(props: TrendChartProps) {
   const scale = frequencyScale(measurements, baseline);
   const right = LEFT + plotWidth;
   const bottom = TOP + FREQUENCY_HEIGHT;
-  const snrTop = bottom + STRIP_GAP;
-  const densityTop = snrTop + STRIP_HEIGHT + STRIP_GAP;
+  const ratioTop = bottom + STRIP_GAP;
+  const densityTop = ratioTop + STRIP_HEIGHT + STRIP_GAP;
   const scoreTop = densityTop + STRIP_HEIGHT + STRIP_GAP;
   const plotBottom = (scores.size > 0 ? scoreTop : densityTop) + STRIP_HEIGHT;
   const height = plotBottom + AXIS_HEIGHT;
@@ -321,11 +319,9 @@ export function TrendChart(props: TrendChartProps) {
                 key={run[0]?.id}
                 className="mean"
                 points={run
-                  .map((measurement) => {
-                    const time = timeOf(measurement);
-                    const mean = weeklyMean(measurements, measurement);
-                    return `${x(time)},${y(mean ?? measurement.peakFreqHz)}`;
-                  })
+                  .map(
+                    (measurement) => `${x(timeOf(measurement))},${y(measurement.sevenDayMeanHz)}`,
+                  )
                   .join(' ')}
               />
             ))}
@@ -364,9 +360,13 @@ export function TrendChart(props: TrendChartProps) {
           )}
 
           <Strip
-            label="Signal-to-noise ratio, dB"
-            top={snrTop}
-            points={measurements.map((t) => ({ id: t.id, time: timeOf(t), value: t.snrDb }))}
+            label="Peak-to-background ratio, dB"
+            top={ratioTop}
+            points={measurements.map((t) => ({
+              id: t.id,
+              time: timeOf(t),
+              value: t.peakToBackgroundDb,
+            }))}
             timeline={timeline}
             ticks={ticks}
           />
@@ -376,7 +376,7 @@ export function TrendChart(props: TrendChartProps) {
             points={measurements.map((m) => ({
               id: m.id,
               time: timeOf(m),
-              value: m.peakPower * 1e3,
+              value: m.peakDensity * 1e3,
             }))}
             timeline={timeline}
             ticks={ticks}

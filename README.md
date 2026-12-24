@@ -13,7 +13,7 @@ I started VibriQ at the University of Manchester to explore whether engineers co
 After an engineer records **30 seconds of vibration** on a phone, VibriQ runs three steps automatically.
 
 1. **Quality checks** identify gaps, uneven sampling and noise. VibriQ explains why it rejects a recording.
-2. **Frequency analysis** estimates the dominant frequency and updates the site's seven-day average.
+2. **Frequency analysis** finds the frequency of the clearest vibration and updates the site's seven-day average.
 3. **Baseline comparisons** trigger an alert when a reading exceeds the configured tolerance.
 
 | Dashboard | Mobile app |
@@ -28,8 +28,8 @@ Follow the [local setup guide](docs/setup-and-testing.md), then select **View de
 
 ## What the demo includes
 
-The Flutter app, FastAPI backend, PostgreSQL database and React dashboard show the complete recording workflow. The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) lets an external machine learning model score unusual readings. **Proprietary analysis methods, model code, trained weights and training data remain private.**
+The Flutter app, FastAPI backend, PostgreSQL database and React dashboard show the complete recording workflow. The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) lets an external machine learning model score unusual readings. **Proprietary analysis methods, model code, trained weights and training data remain private.** The [scope](docs/scope-and-decisions.md) lists what is public and how that affects the results.
 
-The [automated evaluation](backend/scripts/evaluate_estimator.py) checks 1,500 synthetic recordings. VibriQ rejected all 600 faulty recordings for the expected reasons. Accuracy on real structures still needs independent validation.
+The [automated evaluation](backend/scripts/evaluate_estimator.py) checks 3,000 synthetic recordings with known answers. For clear signals between 1 and 2 Hz the largest error was 0.18%, and VibriQ rejected all 900 unusable recordings for the expected reasons. Accuracy on real structures still needs independent validation.
 
-[System architecture](docs/architecture.svg) · [Signal processing](docs/signal-processing.md) · [Tests](docs/setup-and-testing.md#tests) · [AI-assisted development](docs/development-history.md) · [Licence](LICENSE)
+[System architecture](docs/architecture.svg) · [Scope and engineering decisions](docs/scope-and-decisions.md) · [Signal processing](docs/signal-processing.md) · [Tests](docs/setup-and-testing.md#tests) · [AI-assisted development](docs/development-history.md) · [Licence](LICENSE)
