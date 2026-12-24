@@ -20,7 +20,7 @@ After an engineer records **30 seconds of vibration** on a phone, VibriQ runs th
 |---|---|
 | <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="520"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="231"> |
 
-*The demo shows simulated readings for a fictional building.*
+*Simulated readings for the Nancy Rothwell Building, University of Manchester.*
 
 ## Getting started
 

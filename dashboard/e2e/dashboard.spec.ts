@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 // "Private Site" that the user has no access to.
 const EMAIL = 'demo@example.com';
 const PASSWORD = process.env.VIBRIQ_PASSWORD ?? '';
-const DEMO_SITE = 'Northbank Engineering Centre';
+const DEMO_SITE = 'Nancy Rothwell Building';
 
 async function signIn(page: Page, password = PASSWORD) {
   await page.goto('/');

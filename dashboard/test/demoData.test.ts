@@ -4,7 +4,7 @@ import { createDemoData } from '../src/services/demoData';
 
 const data = createDemoData();
 const [site] = data.sites;
-const measurements = data.measurements['northbank'] ?? [];
+const measurements = data.measurements['nancy-rothwell'] ?? [];
 
 test('demo frequencies vary within 3% of the baseline', () => {
   const summary = summarise(measurements);
@@ -29,7 +29,7 @@ test('demo flags only readings outside the illustrative 1% rule', () => {
   const baseline = site?.baselineFreqHz ?? NaN;
   const flagged = measurements.filter((m) => Math.abs(m.peakFreqHz / baseline - 1) > 0.01);
   expect(flagged.length).toBeGreaterThan(0);
-  expect(data.alerts['northbank']?.map((a) => a.measurementId)).toEqual(
+  expect(data.alerts['nancy-rothwell']?.map((a) => a.measurementId)).toEqual(
     flagged.map((m) => m.id).reverse(),
   );
   expect(site?.status).toBe(flagged.at(-1) === measurements.at(-1) ? 'WARNING' : 'OK');
@@ -39,7 +39,7 @@ test('demo flags only readings outside the illustrative 1% rule', () => {
 test('demo statistics cover the last seven days', () => {
   const end = Date.parse(data.generatedAt);
   const week = measurements.filter((m) => Date.parse(m.timestamp) >= end - 7 * 86_400_000);
-  const summary = data.summaries['northbank'];
+  const summary = data.summaries['nancy-rothwell'];
   expect(summary?.weekCount).toBe(week.length);
   expect(summary?.weekMeanFreqHz).toBeCloseTo(summarise(week)?.mean ?? NaN, 9);
   expect(summary?.measurementCount).toBe(measurements.length);

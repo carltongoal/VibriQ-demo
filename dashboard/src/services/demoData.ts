@@ -5,7 +5,7 @@ const HOUR_MS = 3_600_000;
 const WEEK_MS = 7 * 24 * HOUR_MS;
 const SEED = 33;
 
-const SITE_ID = 'northbank';
+const SITE_ID = 'nancy-rothwell';
 const BASELINE_HZ = 1.492;
 const TYPICAL_HZ = 1.489;
 const TYPICAL_RATIO_DB = 19;
@@ -70,7 +70,7 @@ function simulate(normal: () => number): Omit<Measurement, 'sevenDayMeanHz'>[] {
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Simulated readings of a fictional building, for the demo that needs no account. */
+/** Simulated readings, not measurements of the building, for the demo that needs no account. */
 export function createDemoData(): DashboardData {
   const simulated = simulate(seededNormal(SEED));
   // The backend does this in the database, for live data.
@@ -103,8 +103,8 @@ export function createDemoData(): DashboardData {
     }));
   const site: Site = {
     id: SITE_ID,
-    name: 'Northbank Engineering Centre',
-    location: 'Manchester, UK',
+    name: 'Nancy Rothwell Building',
+    location: 'University of Manchester',
     baselineFreqHz: BASELINE_HZ,
     status: outsideLimit(latest) ? 'WARNING' : 'OK',
     lastUpdate: latest.timestamp,

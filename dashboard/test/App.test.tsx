@@ -122,7 +122,7 @@ test('an unavailable backend shows an error and never the demo', async () => {
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toContain('502');
   expect(screen.getByText('Disconnected')).toBeTruthy();
-  expect(screen.queryByText(/Northbank Engineering Centre/)).toBeNull();
+  expect(screen.queryByText(/Nancy Rothwell Building/)).toBeNull();
 });
 
 test('a later failure keeps the last data and marks it as such', async () => {
@@ -143,11 +143,11 @@ test('the demo opens only on request and is kept apart from live data', async ()
   render(<App />);
   await screen.findByText('Connected');
   fireEvent.click(screen.getByRole('button', { name: 'View demo' }));
-  expect(screen.getByRole('heading', { name: 'Northbank Engineering Centre' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Nancy Rothwell Building' })).toBeTruthy();
   expect(screen.getByText('Demo: simulated data')).toBeTruthy();
   expect(screen.queryByText('Connected')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
-  expect(screen.queryAllByText('Northbank Engineering Centre')).toHaveLength(0);
+  expect(screen.queryAllByText('Nancy Rothwell Building')).toHaveLength(0);
 });
 
 const HOUR_MS = 3_600_000;
