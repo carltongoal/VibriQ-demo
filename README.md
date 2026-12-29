@@ -1,12 +1,12 @@
 # VibriQ
 
-**Structural vibration monitoring with a smartphone.**
+**VibriQ uses smartphone accelerometer data to track changes in the dominant frequency of structural vibrations.**
 
 [**Watch the VibriQ demo on YouTube**](https://youtu.be/F7EXTjg_ASI)
 
-I built VibriQ at the University of Manchester to answer a practical question. Could an engineer use the phone in their pocket to track how a structure vibrates between specialist surveys?
+I developed VibriQ at the University of Manchester to explore whether engineers could monitor structural vibrations more frequently between specialist surveys.
 
-VibriQ takes a 30-second accelerometer recording, checks whether the signal is usable and estimates the dominant frequency. Engineers can then compare readings over time and investigate changes against a site baseline.
+The app records acceleration along three axes for 30 seconds. VibriQ checks the sampling and signal quality, then estimates the dominant frequency from the clearest spectral peak. The dashboard compares each accepted reading with the site baseline and shows how the frequency changes over time.
 
 [Run the demo locally](#getting-started) · [How the analysis works](docs/signal-processing.md) · [System architecture](docs/architecture.svg)
 
@@ -44,6 +44,10 @@ The demo starts at ±1% to illustrate how alerts work. This setting is independe
 
 The [Flutter app](mobile) records motion. The [FastAPI service](backend/app) processes each recording and stores results in PostgreSQL. The [React dashboard](dashboard) shows the trend, individual measurements and alerts.
 
-The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) accepts an external scorer. The original analysis methods, model weights and training data remain private.
+The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) accepts an external scorer.
+
+### What stays private
+
+**VibriQ’s proprietary analysis methods, machine learning model code, trained weights and training data remain private.**
 
 [Estimator evaluation](backend/scripts/evaluate_estimator.py) · [Tests and deployment](docs/setup-and-testing.md#tests) · [Development history and AI tools](docs/development-history.md) · [Licence](LICENSE)
