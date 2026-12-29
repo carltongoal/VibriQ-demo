@@ -10,6 +10,12 @@ The app records acceleration along three axes for 30 seconds. VibriQ checks the 
 
 [Run the demo locally](#getting-started) · [How the analysis works](docs/signal-processing.md) · [System architecture](docs/architecture.svg)
 
+## Why track frequency changes?
+
+A persistent drop in a structure’s natural frequency can indicate a loss of stiffness caused by damage. Temperature and occupancy can also shift natural frequencies, and machinery can dominate a recording. VibriQ flags changes in the measured peak so engineers can decide when to investigate further.
+
+Floor vibration is particularly important in **data centres, laboratories and precision manufacturing facilities**. In a data centre, for example, vibration from chillers or generators can travel through the structure to sensitive equipment such as high-density disk drives. Checking equipment limits also requires measurements of vibration amplitude across the relevant frequency range.
+
 ## Field testing
 
 I took **hundreds of recordings across three structures** and compared the frequencies measured by the phone with readings from piezoelectric accelerometers. In early trials, the difference reached about 10%. After I refined the method, the differences fell below 3% in the later trials.
@@ -29,7 +35,7 @@ For the dashboard alone, run `npm ci` and `npm run dev -- --mode demo` in `dashb
 3. Inspect an example spectrum at the selected frequency. Enter a predicted frequency from a model to compare it with the peak. You’ll need to check that both represent the same mode.
 4. Open the recording log to see why an interrupted capture was excluded from the trend.
 
-The demo starts at ±1% to illustrate how alerts work. This setting is independent of the field comparison above. Temperature, occupancy and machinery can all affect a reading. A flag prompts further investigation and cannot establish structural damage.
+The demo starts at ±1% to illustrate how alerts work. This setting is independent of the field comparison above. A frequency alert alone cannot establish structural damage.
 
 ## Engineering decisions
 
