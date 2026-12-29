@@ -2,11 +2,13 @@
 
 **Structural vibration monitoring with a smartphone.**
 
+[**Watch the VibriQ demo on YouTube**](https://youtu.be/F7EXTjg_ASI)
+
 I built VibriQ at the University of Manchester to answer a practical question. Could an engineer use the phone in their pocket to track how a structure vibrates between specialist surveys?
 
 VibriQ takes a 30-second accelerometer recording, checks whether the signal is usable and estimates the dominant frequency. Engineers can then compare readings over time and investigate changes against a site baseline.
 
-[Explore the demo](#getting-started) · [How the analysis works](docs/signal-processing.md) · [System architecture](docs/architecture.svg)
+[Run the demo locally](#getting-started) · [How the analysis works](docs/signal-processing.md) · [System architecture](docs/architecture.svg)
 
 ## Field testing
 
