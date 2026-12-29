@@ -5,7 +5,7 @@
 | August 2025 | Initial SpanSense mobile and Python prototypes |
 | September to November 2025 | Continued mobile application development |
 | December 2025 | VibriQ full-stack development |
-| December 2026 | Public portfolio implementation, refactoring, testing and updated infrastructure |
+| January 2026 | Public portfolio implementation, refactoring, testing and updated infrastructure |
 
 ## Public implementation
 
