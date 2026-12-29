@@ -25,7 +25,7 @@ class CaptureController extends ChangeNotifier {
   CapturePhase phase = CapturePhase.idle;
   int remainingSeconds = recordDuration.inSeconds;
 
-  /// Set in [CapturePhase.done].
+  /// Retained if polling fails so the same upload can be checked again.
   ProcessingResult? result;
 
   /// Set in [CapturePhase.error].
@@ -51,6 +51,11 @@ class CaptureController extends ChangeNotifier {
 
   void selectTarget(Site value) {
     if (isRecording || isBusy) return;
+    if (target.id != value.id && pending) {
+      result = null;
+      errorMessage = null;
+      phase = CapturePhase.idle;
+    }
     target = value;
     notifyListeners();
   }
@@ -87,16 +92,35 @@ class CaptureController extends ChangeNotifier {
 
     try {
       final accepted = await _uploader.upload(recording, target.id);
-      _setPhase(CapturePhase.processing);
+      await _follow(accepted);
+    } on ApiException catch (e) {
+      _fail(e.message);
+    }
+  }
+
+  bool get pending => result?.status == ResultStatus.processing;
+
+  Future<void> checkAgain() async {
+    final previous = result;
+    if (previous == null || !pending || isBusy || isRecording) return;
+    errorMessage = null;
+    await _follow(previous);
+  }
+
+  Future<void> _follow(ProcessingResult accepted) async {
+    _setPhase(CapturePhase.processing);
+    try {
       final outcome = await _uploader.waitForOutcome(accepted);
       switch (outcome.status) {
         case ResultStatus.rejected || ResultStatus.failed:
+          result = null;
           _fail(outcome.detail ?? 'The recording could not be processed.');
         case ResultStatus.complete || ResultStatus.processing:
           result = outcome;
           _setPhase(CapturePhase.done);
       }
     } on ApiException catch (e) {
+      result = accepted;
       _fail(e.message);
     }
   }

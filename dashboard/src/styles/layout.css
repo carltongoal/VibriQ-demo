@@ -318,7 +318,8 @@
     text-align: left;
     vertical-align: top;
 
-    &:nth-last-child(-n + 3) {
+    &:nth-last-child(-n + 2),
+    &:nth-last-child(3):has(~ .score) {
       padding: 9px 0 9px 20px;
       text-align: right;
       white-space: nowrap;
@@ -587,12 +588,37 @@
   }
 
   /* The score, and the SNR in the wider fleet table, are given on the site page. */
-  .recordings :is(th, td):last-child,
-  .recordings-fleet :is(th, td):nth-last-child(2) {
+  .recordings .score,
+  .recordings-fleet .snr {
     display: none;
   }
 
   .link {
     padding-block: 8px;
   }
+}
+
+.alerts button:disabled {
+  cursor: default;
+}
+.alerts button:disabled:hover strong {
+  color: var(--ink);
+}
+.demo-limit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.demo-limit input {
+  width: 8em;
+  min-width: 0;
+}
+.demo-limit input,
+.demo-limit select {
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  padding: 5px;
+  font: inherit;
 }

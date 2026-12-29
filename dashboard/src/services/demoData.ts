@@ -14,7 +14,7 @@ const DAYS = 31;
 const REJECTED: [day: number, hour: number, detail: string][] = [
   [4, 12.6, 'Recording lasts 9.8 s; at least 16 s is needed'],
   [11, 16.9, 'No frequency stands out from the background vibration'],
-  [18, 13.2, 'Recording was interrupted for 0.42 s'],
+  [30, 13.2, 'Recording was interrupted for 0.42 s'],
 ];
 
 /** Local time on a day of December 2025. */
@@ -66,10 +66,10 @@ function simulate(normal: () => number): Measurement[] {
 }
 
 /** Simulated readings for the demo, which needs no account. */
-export function createDemoData(): DashboardData {
+export function createDemoData(limit = DEMO_LIMIT): DashboardData {
   const measurements = simulate(seededNormal(SEED));
   const outsideLimit = (reading: Measurement) =>
-    Math.abs(reading.peakFreqHz / BASELINE_HZ - 1) > DEMO_LIMIT;
+    Math.abs(reading.peakFreqHz / BASELINE_HZ - 1) > limit;
   const latest = measurements.at(-1);
   const alerts = measurements
     .filter(outsideLimit)
@@ -80,7 +80,7 @@ export function createDemoData(): DashboardData {
       siteId: SITE_ID,
       timestamp: reading.timestamp,
       type: 'frequency_deviation',
-      message: `${formatChange(reading.peakFreqHz, BASELINE_HZ)} from baseline (demo limit ±1%)`,
+      message: `${formatChange(reading.peakFreqHz, BASELINE_HZ)} from baseline (demo limit ±${Number((limit * 100).toFixed(2))}%)`,
     }));
   const site: Site = {
     id: SITE_ID,

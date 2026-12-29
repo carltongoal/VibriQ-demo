@@ -1,3 +1,4 @@
+import { SignalExample } from './SignalExample';
 import type { ReactNode } from 'react';
 import { Sparkline } from '../chart/Sparkline';
 import { ChartControls, chartMargin, Overview, TrendChart } from '../chart/TrendChart';
@@ -50,10 +51,11 @@ interface SiteViewProps {
   results: ProcessingResult[];
   system: SystemStatus;
   titleBlock: ReactNode;
+  tolerance?: { percent: number; setPercent: (value: number) => void };
 }
 
 export function SiteView(props: SiteViewProps) {
-  const { site, measurements, alerts, results, system, titleBlock } = props;
+  const { site, measurements, alerts, results, system, titleBlock, tolerance } = props;
   const [plotRef, width] = useWidth();
   const timeline = useTimeline(measurements, width, chartMargin(width));
   const { selected } = timeline;
@@ -143,7 +145,9 @@ export function SiteView(props: SiteViewProps) {
                       <path className="mark mark-alert" d="M6 1l5 9.5H1Z" />
                     </svg>
                     Triggered an alert
-                    {alerts.length >= ALERT_LIMIT && ` (latest ${ALERT_LIMIT} marked)`}
+                    {!tolerance &&
+                      alerts.length >= ALERT_LIMIT &&
+                      ` (latest ${ALERT_LIMIT} marked)`}
                   </span>
                 )}
                 <span>
@@ -164,6 +168,9 @@ export function SiteView(props: SiteViewProps) {
           )}
         </section>
 
+        {tolerance && shown && baseline !== null && (
+          <SignalExample frequency={shown.peakFreqHz} baseline={baseline} />
+        )}
         <section aria-labelledby="recordings">
           <h2 id="recordings">Recordings</h2>
           <Recordings results={results} selectedId={selected?.id} onSelect={timeline.select} />
@@ -175,6 +182,23 @@ export function SiteView(props: SiteViewProps) {
           <h2 id="alerts">
             Alerts {alerts.length > 0 && <span className="alert-count">{alerts.length}</span>}
           </h2>
+          {tolerance && (
+            <label className="demo-limit">
+              Demo tolerance{' '}
+              <select
+                value={tolerance.percent}
+                onChange={(event) => {
+                  tolerance.setPercent(Number(event.target.value));
+                }}
+              >
+                {[0.5, 1, 1.5, 2, 3].map((value) => (
+                  <option key={value} value={value}>
+                    ±{value}%
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {alerts.length > 0 && (
             <p className="quiet">Flags describe readings, not the condition of the structure.</p>
           )}
@@ -184,6 +208,7 @@ export function SiteView(props: SiteViewProps) {
                 <li key={alert.id}>
                   <button
                     type="button"
+                    disabled={!measurements.some((reading) => reading.id === alert.measurementId)}
                     onClick={() => {
                       timeline.select(alert.measurementId);
                     }}
@@ -193,6 +218,9 @@ export function SiteView(props: SiteViewProps) {
                       <strong>{alertTitle(alert.type)}</strong>
                       <span>{alert.message}</span>
                       <time>{formatShort(alert.timestamp)}</time>
+                      {!measurements.some((reading) => reading.id === alert.measurementId) && (
+                        <span>Outside the available history</span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -279,15 +307,17 @@ export function SiteView(props: SiteViewProps) {
                 <dt>Peak density</dt>
                 <dd>{(shown.peakPower * 1e3).toPrecision(3)} × 10⁻³ (m/s²)²/Hz</dd>
               </div>
-              <div>
-                <dt>Anomaly score</dt>
-                <dd>{shownScore?.toPrecision(3) ?? 'Unscored'}</dd>
-              </div>
+              {!tolerance && (
+                <div>
+                  <dt>Anomaly score</dt>
+                  <dd>{shownScore?.toPrecision(3) ?? 'Unscored'}</dd>
+                </div>
+              )}
             </dl>
           ) : (
             <p className="quiet">No measurements yet.</p>
           )}
-          {!system.scoringEnabled && (
+          {!tolerance && !system.scoringEnabled && (
             <p className="quiet">The backend has no model configured to score measurements.</p>
           )}
         </section>

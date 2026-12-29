@@ -4,7 +4,11 @@ Run the commands from the repository root unless a step changes directory. See t
 
 ## Getting started
 
-Copy `.env.example` to `.env` and set the database password. The file includes a command that generates one.
+For the full stack, copy `.env.example` to `.env` and set the database password. The file includes a command that generates one.
+
+### Dashboard only
+
+For the read-only example, use Node.js 24.2 or later in `dashboard/`. Run `npm ci`, then `npm run dev -- --mode demo`. To host it on a static server, run `npm run build:demo` and serve only `dashboard/dist/` at the site root. The demo opens directly without session requests. The tolerance and model comparison stay in the browser.
 
 ### With Docker
 
@@ -62,6 +66,8 @@ Run each command from its component directory.
 | Backend | `uv run ruff check .`, `uv run mypy`, `uv run pytest`, `uv run python -m scripts.evaluate_estimator` |
 | Dashboard | `npm run lint`, `npm test`, `npm run build` |
 | Mobile | `flutter analyze`, `flutter test` |
+
+The estimator evaluation also reports false and missed alerts around the demo baseline of 1.492 Hz. It compares known shifts of 0%, ±0.8% and ±1.2% with the ±1% rule. Only accepted inputs count towards the alert statistics. This diagnostic is separate from the pass criteria and the original field results.
 
 The backend tests run on PostgreSQL. Set `VIBRIQ_TEST_DATABASE_URL` to a server where the role may create databases, such as the one that Compose starts. The tests apply the migrations to a temporary database and remove it afterwards. The scoring interface tests and type checks need `uv sync --extra ml`.
 

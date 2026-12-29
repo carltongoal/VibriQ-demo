@@ -1,35 +1,47 @@
 # VibriQ
 
-## The engineering problem
+**Structural vibration monitoring with a smartphone.**
 
-**When a building’s vibration frequency shifts, how can an engineer tell whether the change is real?**
+I built VibriQ at the University of Manchester to answer a practical question. Could an engineer use the phone in their pocket to track how a structure vibrates between specialist surveys?
 
-Temperature and occupancy can change how a building vibrates. Uneven sampling by a phone can make the frequency appear to shift even when nothing has changed. Engineers need a series of comparable readings and a way to check the quality of each one.
+VibriQ takes a 30-second accelerometer recording, checks whether the signal is usable and estimates the dominant frequency. Engineers can then compare readings over time and investigate changes against a site baseline.
 
-I started VibriQ at the University of Manchester to explore whether engineers could track those changes with a phone they already carry.
+[Explore the demo](#getting-started) · [How the analysis works](docs/signal-processing.md) · [System architecture](docs/architecture.svg)
 
-## What VibriQ automates
+## Field testing
 
-After an engineer records **30 seconds of vibration** on a phone, VibriQ runs three steps automatically.
+I took **hundreds of recordings across three structures** and compared the frequencies measured by the phone with readings from piezoelectric accelerometers. In early trials, the difference reached about 10%. After I refined the method, the differences fell below 3% in the later trials.
 
-1. **Quality checks** identify gaps, uneven sampling and noise. VibriQ explains why it rejects a recording.
-2. **Frequency analysis** estimates the dominant frequency and updates the site's seven-day average.
-3. **Baseline comparisons** trigger an alert when a reading exceeds the configured tolerance.
+Those figures describe my original university research. This repository uses a separate implementation based on standard signal processing methods. The dashboard illustrates the workflow with example data.
 
 | Dashboard | Mobile app |
 |---|---|
-| <img src="docs/images/dashboard.jpg" alt="VibriQ dashboard" width="520"> | <img src="docs/images/mobile.png" alt="VibriQ mobile app: signing in and recording" width="231"> |
-
-*Simulated readings for the Nancy Rothwell Building, University of Manchester.*
+| <img src="docs/images/dashboard.jpg" alt="Dashboard showing frequency trends, a site baseline and alerts" width="520"> | <img src="docs/images/mobile.png" alt="Signing in and recording vibration on a phone" width="231"> |
 
 ## Getting started
 
-Follow the [local setup guide](docs/setup-and-testing.md), then select **View demo**. Click an alert to see where the frequency moved more than 1% above or below the baseline. The 1% threshold is illustrative. An alert alone cannot establish structural damage.
+For the dashboard alone, run `npm ci` and `npm run dev -- --mode demo` in `dashboard/`, then open [localhost:3000](http://localhost:3000). This version runs in the browser without an account or backend. For the full recording workflow, follow the [setup guide](docs/setup-and-testing.md).
 
-## What the demo includes
+1. Select an alert to inspect the reading that triggered it.
+2. Compare the peak with the baseline and seven-day mean. Change the demo tolerance to see which readings would be flagged.
+3. Inspect an example spectrum at the selected frequency. Enter a predicted frequency from a model to compare it with the peak. You’ll need to check that both represent the same mode.
+4. Open the recording log to see why an interrupted capture was excluded from the trend.
 
-The Flutter app, FastAPI backend, PostgreSQL database and React dashboard show the complete recording workflow. The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) lets an external machine learning model score unusual readings. **Proprietary analysis methods, model code, trained weights and training data remain private.**
+The demo starts at ±1% to illustrate how alerts work. This setting is independent of the field comparison above. Temperature, occupancy and machinery can all affect a reading. A flag prompts further investigation and cannot establish structural damage.
 
-The [automated evaluation](backend/scripts/evaluate_estimator.py) checks 1,500 synthetic recordings. VibriQ rejected all 600 faulty recordings for the expected reasons. Accuracy on real structures still needs independent validation.
+## Engineering decisions
 
-[System architecture](docs/architecture.svg) · [Signal processing](docs/signal-processing.md) · [Tests](docs/setup-and-testing.md#tests) · [AI-assisted development](docs/development-history.md) · [Licence](LICENSE)
+| Problem | How VibriQ handles it |
+|---|---|
+| Phone sensors can sample unevenly | Measure the rate from sensor timestamps and check for gaps and changes in timing. |
+| Combining all three axes can double the apparent frequency of horizontal motion | Analyse each axis separately and select the clearest spectral peak. |
+| A poor recording can distort the trend | Explain why the recording was rejected and keep it out of the average. |
+| Uploads can arrive late or out of order | Use the capture time to place each reading in the history. |
+
+## Inside the repository
+
+The [Flutter app](mobile) records motion. The [FastAPI service](backend/app) processes each recording and stores results in PostgreSQL. The [React dashboard](dashboard) shows the trend, individual measurements and alerts.
+
+The demo uses rule-based alerts. An optional [PyTorch interface](backend/app/ml_engine.py) accepts an external scorer. The original analysis methods, model weights and training data remain private.
+
+[Estimator evaluation](backend/scripts/evaluate_estimator.py) · [Tests and deployment](docs/setup-and-testing.md#tests) · [Development history and AI tools](docs/development-history.md) · [Licence](LICENSE)

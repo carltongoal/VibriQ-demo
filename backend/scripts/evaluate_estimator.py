@@ -1,4 +1,4 @@
-"""Evaluate the frequency estimator against synthetic recordings with known answers.
+"""Evaluate the frequency estimator against signals with known frequencies.
 
 Two questions are asked: how close are the frequencies it reports, and does it refuse the
 recordings it should not trust? Exits with an error if either gets worse than its limit.
@@ -104,9 +104,37 @@ def evaluate_rejection(settings: Settings) -> bool:
     return passed
 
 
+def report_alerts(settings: Settings) -> None:
+    """Report decisions either side of the demo limit without changing acceptance criteria."""
+    baseline = 1.492
+    limit = 0.01
+    print(f"\nAlert sensitivity at {baseline} Hz, tolerance ±{limit:.0%}")
+    print("True shift | Accepted | False alerts | Missed alerts | Median error | Worst error")
+    for shift in (-0.012, -0.008, 0.0, 0.008, 0.012):
+        freq = baseline * (1 + shift)
+        expected = abs(shift) > limit
+        errors: list[float] = []
+        false_alerts = missed = 0
+        for seed in range(TRIALS):
+            samples = recording(freq, amplitude=CLEAR[1], noise=NOISE, seed=seed)
+            try:
+                measured = analyse_recording(samples, settings).peak.frequency_hz
+            except UnusableRecordingError:
+                continue
+            errors.append(abs(measured / freq - 1))
+            flagged = abs(measured / baseline - 1) > limit
+            if flagged and not expected:
+                false_alerts += 1
+            elif expected and not flagged:
+                missed += 1
+        summary = f"{np.median(errors):.2%} | {max(errors):.2%}" if errors else "— | —"
+        print(f"{shift:+.1%} | {len(errors)}/{TRIALS} | {false_alerts} | {missed} | {summary}")
+
+
 def main() -> int:
     settings = Settings(database_url="postgresql://unused")
     results = [evaluate_accuracy(settings), evaluate_rejection(settings)]
+    report_alerts(settings)
     print("\nPassed" if all(results) else "\nFailed")
     return 0 if all(results) else 1
 

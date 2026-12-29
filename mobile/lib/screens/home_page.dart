@@ -83,7 +83,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     CapturePhase.error => _controller.errorMessage!,
     CapturePhase.done
         when _controller.result!.status == ResultStatus.processing =>
-      'Uploaded. The analysis is taking longer than usual, so check the dashboard later.',
+      'Analysis pending. Check again without uploading another recording.',
     CapturePhase.done =>
       'Processing complete. The result is on your VibriQ dashboard.',
     _ =>
@@ -166,6 +166,11 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 24),
           CaptureButton(controller: _controller),
+          if (_controller.pending && !_controller.isBusy)
+            TextButton(
+              onPressed: _controller.checkAgain,
+              child: const Text('Check result again'),
+            ),
           const SizedBox(height: 18),
           Text(
             _footer,

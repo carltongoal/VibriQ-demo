@@ -22,20 +22,30 @@ interface RecordingsProps {
 /** The upload log, including recordings that produced no measurement. */
 export function Recordings({ results, siteNames, selectedId, onSelect }: RecordingsProps) {
   const [expanded, setExpanded] = useState(false);
+  const showScores = results.some((result) => result.anomalyScore !== null);
   if (results.length === 0) {
     return <p className="quiet">No recent recordings. They appear here once uploaded.</p>;
   }
   return (
     <>
-      <table className={siteNames ? 'recordings recordings-fleet' : 'recordings'}>
+      <table
+        data-scores={showScores}
+        className={siteNames ? 'recordings recordings-fleet' : 'recordings'}
+      >
         <thead>
           <tr>
             {siteNames && <th scope="col">Site</th>}
             <th scope="col">Uploaded</th>
             <th scope="col">Outcome</th>
             <th scope="col">Peak, Hz</th>
-            <th scope="col">SNR, dB</th>
-            <th scope="col">Score</th>
+            <th className="snr" scope="col">
+              SNR, dB
+            </th>
+            {showScores && (
+              <th className="score" scope="col">
+                Score
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -68,11 +78,13 @@ export function Recordings({ results, siteNames, selectedId, onSelect }: Recordi
                   {result.detail && <p className="quiet">{result.detail}</p>}
                 </td>
                 <td>{result.peakFreqHz === null ? '—' : formatHz(result.peakFreqHz)}</td>
-                <td>{result.snrDb?.toFixed(1) ?? '—'}</td>
-                <td>
-                  {result.anomalyScore?.toPrecision(3) ??
-                    (result.status === 'complete' ? 'Unscored' : '—')}
-                </td>
+                <td className="snr">{result.snrDb?.toFixed(1) ?? '—'}</td>
+                {showScores && (
+                  <td className="score">
+                    {result.anomalyScore?.toPrecision(3) ??
+                      (result.status === 'complete' ? 'Unscored' : '—')}
+                  </td>
+                )}
               </tr>
             );
           })}

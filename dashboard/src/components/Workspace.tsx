@@ -12,11 +12,12 @@ interface WorkspaceProps {
   error: string | null;
   /** Null while viewing the demo, which needs no account. */
   account: { email: string; signOut: () => Promise<void> } | null;
-  onToggleDemo: () => void;
+  onToggleDemo: (() => void) | undefined;
+  tolerance?: { percent: number; setPercent: (value: number) => void };
 }
 
 /** The header, the fleet page and the site pages. */
-export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps) {
+export function Workspace({ data, error, account, onToggleDemo, tolerance }: WorkspaceProps) {
   const [siteId, setSiteId] = useState<string | null>(
     account ? null : (data?.sites[0]?.id ?? null),
   );
@@ -131,6 +132,7 @@ export function Workspace({ data, error, account, onToggleDemo }: WorkspaceProps
       {data && site && (
         <SiteView
           key={site.id}
+          tolerance={tolerance}
           site={site}
           measurements={data.measurements[site.id] ?? []}
           alerts={data.alerts[site.id] ?? []}

@@ -25,23 +25,36 @@ function LiveWorkspace({ session, onSignOut, onSessionEnded, onViewDemo }: LiveW
   );
 }
 
+function Demo({ onExit }: { onExit?: () => void }) {
+  const [percent, setPercent] = useState(1);
+  const data = useMemo(() => createDemoData(percent / 100), [percent]);
+  return (
+    <Workspace
+      data={data}
+      error={null}
+      account={null}
+      onToggleDemo={onExit}
+      tolerance={{ percent, setPercent }}
+    />
+  );
+}
+
 export default function App() {
+  if (import.meta.env.MODE === 'demo') return <Demo />;
+  return <SessionApp />;
+}
+
+function SessionApp() {
   const { state, signIn, signOut, expire } = useSession();
   const [showDemo, setShowDemo] = useState(false);
-  const demo = useMemo(() => (showDemo ? createDemoData() : null), [showDemo]);
-
-  if (demo) {
+  if (showDemo)
     return (
-      <Workspace
-        data={demo}
-        error={null}
-        account={null}
-        onToggleDemo={() => {
+      <Demo
+        onExit={() => {
           setShowDemo(false);
         }}
       />
     );
-  }
   const viewDemo = () => {
     setShowDemo(true);
   };

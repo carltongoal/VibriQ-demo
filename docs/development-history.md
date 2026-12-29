@@ -17,4 +17,6 @@ Authentication, site permissions and PostgreSQL storage were written for this ve
 
 The portfolio version adds capture-time tracking, rolling seven-day statistics and an [optional PyTorch interface](../backend/app/ml_engine.py) for externally supplied anomaly scoring. The [estimator evaluation](../backend/scripts/evaluate_estimator.py) checks signal processing separately from model scoring.
 
-Cursor, Claude and Codex assisted development. The [engineering rules](../AGENTS.md) and automated tests document what changes must preserve.
+I used Cursor, Claude and Codex to help develop the app, backend and dashboard. I recorded the engineering constraints in [AGENTS.md](../AGENTS.md) so that a coding agent can see which assumptions matter before changing the analysis. For example, the phone requests a sampling rate, but the estimator must calculate the actual rate from the timestamps.
+
+The [evaluation script](../backend/scripts/evaluate_estimator.py) checks frequency estimates against known inputs and checks why the software rejects unusable signals. The [upload tests](../backend/tests/test_uploads.py) cover practical cases such as delayed recordings, duplicate uploads and interrupted processing. The field comparisons in the README relate to the earlier university project.

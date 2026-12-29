@@ -32,7 +32,7 @@ interface TitleBlockProps {
   connection: Connection;
   /** Null when the current state is not known. */
   system: SystemStatus | null;
-  onToggleDemo: () => void;
+  onToggleDemo: (() => void) | undefined;
 }
 
 /** The state of the software, kept apart from anything said about a structure. */
@@ -52,17 +52,21 @@ export function TitleBlock(props: TitleBlockProps) {
         <Row name="Processor" glyph={!system ? 'none' : processing > 0 ? 'busy' : 'good'}>
           {!system ? 'Unknown' : processing > 0 ? `${processing} in progress` : 'Idle'}
         </Row>
-        <Row name="Anomaly scoring" glyph={system?.scoringEnabled ? 'good' : 'none'}>
-          {!system ? 'Unknown' : system.scoringEnabled ? 'On' : 'Off'}
-        </Row>
+        {connection !== 'demo' && (
+          <Row name="Anomaly scoring" glyph={system?.scoringEnabled ? 'good' : 'none'}>
+            {!system ? 'Unknown' : system.scoringEnabled ? 'On' : 'Off'}
+          </Row>
+        )}
         <div>
           <dt>{title === 'Fleet' ? 'Last upload' : 'Last recording'}</dt>
           <dd>{lastRecording ? formatFull(lastRecording) : 'None'}</dd>
         </div>
       </dl>
-      <button type="button" className="link" onClick={onToggleDemo}>
-        {connection === 'demo' ? 'Exit demo' : 'View demo'}
-      </button>
+      {onToggleDemo && (
+        <button type="button" className="link" onClick={onToggleDemo}>
+          {connection === 'demo' ? 'Exit demo' : 'View demo'}
+        </button>
+      )}
     </section>
   );
 }
